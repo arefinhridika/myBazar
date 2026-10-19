@@ -36,6 +36,15 @@ class BanglaPriceParserTest {
     }
 
     @Test
+    fun parse_commaSeparatedPrice() {
+        val result = BanglaPriceParser.parse("ঘি ১,২০০ টাকা")
+        assertTrue(result is ParseResult.Success)
+        val success = result as ParseResult.Success
+        assertEquals("ঘি", success.name)
+        assertEquals(1200.0, success.taka, 0.01)
+    }
+
+    @Test
     fun parse_banglaWordsOneHundredTwenty() {
         val result = BanglaPriceParser.parse("আলু একশো বিশ টাকা")
         assertTrue(result is ParseResult.Success)
@@ -51,6 +60,41 @@ class BanglaPriceParserTest {
         val success = result as ParseResult.Success
         assertEquals("মুরগি", success.name)
         assertEquals(250.0, success.taka, 0.01)
+    }
+
+    @Test
+    fun parse_banglaWordsThirtyFive() {
+        val result = BanglaPriceParser.parse("লবণ পঁয়ত্রিশ টাকা")
+        assertTrue(result is ParseResult.Success)
+        val success = result as ParseResult.Success
+        assertEquals("লবণ", success.name)
+        assertEquals(35.0, success.taka, 0.01)
+    }
+
+    @Test
+    fun parse_halfHundreds() {
+        val resultOne = BanglaPriceParser.parse("চিনি দেড়শো টাকা")
+        assertTrue(resultOne is ParseResult.Success)
+        assertEquals(150.0, (resultOne as ParseResult.Success).taka, 0.01)
+
+        val resultTwo = BanglaPriceParser.parse("মাছ আড়াইশো টাকা")
+        assertTrue(resultTwo is ParseResult.Success)
+        assertEquals(250.0, (resultTwo as ParseResult.Success).taka, 0.01)
+    }
+
+    @Test
+    fun parse_fractionalThousands() {
+        val resultOne = BanglaPriceParser.parse("ফোন দেড় হাজার টাকা")
+        assertTrue(resultOne is ParseResult.Success)
+        val successOne = resultOne as ParseResult.Success
+        assertEquals("ফোন", successOne.name)
+        assertEquals(1500.0, successOne.taka, 0.01)
+
+        val resultTwo = BanglaPriceParser.parse("টেলিভিশন আড়াই হাজার টাকা")
+        assertTrue(resultTwo is ParseResult.Success)
+        val successTwo = resultTwo as ParseResult.Success
+        assertEquals("টেলিভিশন", successTwo.name)
+        assertEquals(2500.0, successTwo.taka, 0.01)
     }
 
     @Test
@@ -73,7 +117,7 @@ class BanglaPriceParserTest {
 
     @Test
     fun parse_onlyTextNoPrice() {
-        val result = BanglaPriceParser.parse("কেবল চাল")
+        val result = BanglaPriceParser.parse("केवल চাল")
         assertTrue(result is ParseResult.Failure)
     }
 

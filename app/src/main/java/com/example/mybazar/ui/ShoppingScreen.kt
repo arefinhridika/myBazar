@@ -1,5 +1,6 @@
 package com.example.mybazar.ui
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -72,10 +73,12 @@ fun ShoppingScreen(
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        val data = result.data
-        val matches = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-        val spokenText = matches?.firstOrNull()
-        viewModel.processVoiceResult(spokenText)
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val matches = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val spokenText = matches?.firstOrNull()
+            viewModel.processVoiceResult(spokenText)
+        }
     }
 
     val launchVoiceInput = {
@@ -84,6 +87,7 @@ fun ShoppingScreen(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, "bn-BD")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ১২০ টাকা)")
         }
         try {
@@ -101,14 +105,13 @@ fun ShoppingScreen(
     LaunchedEffect(uiState.statusMessage) {
         val message = uiState.statusMessage
         if (!message.isNullOrBlank()) {
-            if (uiState.lastDeletedItem != null) {
-                val snackbarResult = snackbarHostState.showSnackbar(
-                    message = message,
-                    actionLabel = "বাতিল (Undo)"
-                )
-                if (snackbarResult == SnackbarResult.ActionPerformed) {
-                    viewModel.undoDelete()
-                }
+            val hasUndo = uiState.lastDeletedItem != null
+            val snackbarResult = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = if (hasUndo) "বাতিল (Undo)" else null
+            )
+            if (hasUndo && snackbarResult == SnackbarResult.ActionPerformed) {
+                viewModel.undoDelete()
             }
             viewModel.clearStatusMessage()
         }
