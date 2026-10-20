@@ -76,8 +76,7 @@ fun ShoppingScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             val data = result.data
             val matches = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            val spokenText = matches?.firstOrNull()
-            viewModel.processVoiceResult(spokenText)
+            viewModel.processVoiceResults(matches)
         }
     }
 
@@ -88,7 +87,10 @@ fun ShoppingScreen(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ১২০ টাকা)")
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 3500L)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ৫ কেজি ৫০০ টাকা)")
         }
         try {
             speechLauncher.launch(intent)
@@ -356,7 +358,7 @@ fun EmptyStateView() {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "নিচের \"রেকর্ড করুন\" বাটনে চেপে মুখে বলুন:\n\"চাল ১২০ টাকা\" বা \"ডাল ৫০ টাকা\"",
+                text = "নিচের \"রেকর্ড করুন\" বাটনে চেপে মুখে বলুন:\n\"চাল ৫ কেজি ৫০০ টাকা\" বা \"ডাল ৫০ টাকা\"",
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)

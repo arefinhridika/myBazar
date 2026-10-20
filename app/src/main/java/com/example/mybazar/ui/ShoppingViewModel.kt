@@ -36,8 +36,8 @@ class ShoppingViewModel(
         initialValue = ShoppingUiState(isLoading = true)
     )
 
-    fun processVoiceResult(recognizedText: String?) {
-        if (recognizedText.isNullOrBlank()) {
+    fun processVoiceResults(recognizedTexts: List<String>?) {
+        if (recognizedTexts.isNullOrEmpty()) {
             _internalState.update {
                 it.copy(
                     statusMessage = "কোন কণ্ঠস্বর পাওয়া যায়নি (No voice recognized)",
@@ -47,28 +47,46 @@ class ShoppingViewModel(
             return
         }
 
-        when (val parseResult = BanglaPriceParser.parse(recognizedText)) {
-            is ParseResult.Success -> {
-                _internalState.update {
-                    it.copy(
-                        draftItem = DraftItem(
-                            rawText = parseResult.rawText,
-                            name = parseResult.name,
-                            taka = parseResult.taka
-                        ),
-                        statusMessage = "শোনা গেছে: \"$recognizedText\""
-                    )
-                }
-            }
-            is ParseResult.Failure -> {
-                _internalState.update {
-                    it.copy(
-                        statusMessage = "শোনা গেছে: \"$recognizedText\" (দাম উদ্ধার করা যায়নি, হাতে লিখুন)",
-                        showManualAddDialog = true
-                    )
+        var bestSuccess: ParseResult.Success? = null
+
+        for (text in recognizedTexts) {
+            val parseResult = BanglaPriceParser.parse(text)
+            if (parseResult is ParseResult.Success) {
+                if (bestSuccess == null) {
+                    bestSuccess = parseResult
+                } else {
+                    val prevHasConsecutiveZeros = bestSuccess.taka >= 10000 && (bestSuccess.taka.toLong() % 1000 in 90..100)
+                    if (prevHasConsecutiveZeros && parseResult.taka > 0) {
+                        bestSuccess = parseResult
+                    }
                 }
             }
         }
+
+        if (bestSuccess != null) {
+            _internalState.update {
+                it.copy(
+                    draftItem = DraftItem(
+                        rawText = bestSuccess.rawText,
+                        name = bestSuccess.name,
+                        taka = bestSuccess.taka
+                    ),
+                    statusMessage = "শোনা গেছে: \"${bestSuccess.rawText}\""
+                )
+            }
+        } else {
+            val firstText = recognizedTexts.firstOrNull() ?: ""
+            _internalState.update {
+                it.copy(
+                    statusMessage = "শোনা গেছে: \"$firstText\" (দাম উদ্ধার করা যায়নি, হাতে লিখুন)",
+                    showManualAddDialog = true
+                )
+            }
+        }
+    }
+
+    fun processVoiceResult(recognizedText: String?) {
+        processVoiceResults(if (recognizedText != null) listOf(recognizedText) else null)
     }
 
     fun confirmSave(name: String, taka: Double) {

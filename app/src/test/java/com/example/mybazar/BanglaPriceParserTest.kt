@@ -107,6 +107,96 @@ class BanglaPriceParserTest {
     }
 
     @Test
+    fun parse_largePureBanglaDigits() {
+        val result1 = BanglaPriceParser.parse("ফোন ৫৯৯৯ টাকা")
+        assertTrue(result1 is ParseResult.Success)
+        val success1 = result1 as ParseResult.Success
+        assertEquals("ফোন", success1.name)
+        assertEquals(5999.0, success1.taka, 0.01)
+
+        val result2 = BanglaPriceParser.parse("ল্যাপটপ ৭৮৯৪৫ টাকা")
+        assertTrue(result2 is ParseResult.Success)
+        val success2 = result2 as ParseResult.Success
+        assertEquals("ল্যাপটপ", success2.name)
+        assertEquals(78945.0, success2.taka, 0.01)
+
+        val result3 = BanglaPriceParser.parse("জমি ৭৭৮৯৪৫ টাকা")
+        assertTrue(result3 is ParseResult.Success)
+        val success3 = result3 as ParseResult.Success
+        assertEquals("জমি", success3.name)
+        assertEquals(778945.0, success3.taka, 0.01)
+    }
+
+    @Test
+    fun parse_largeSpokenBanglaWords() {
+        val result1 = BanglaPriceParser.parse("চাল পাঁচ হাজার নয়শো নিরানব্বই টাকা")
+        assertTrue(result1 is ParseResult.Success)
+        val success1 = result1 as ParseResult.Success
+        assertEquals("চাল", success1.name)
+        assertEquals(5999.0, success1.taka, 0.01)
+
+        val result2 = BanglaPriceParser.parse("মোবাইল আটাত্তর হাজার নয়শত পঁয়তাল্লিশ টাকা")
+        assertTrue(result2 is ParseResult.Success)
+        val success2 = result2 as ParseResult.Success
+        assertEquals("মোবাইল", success2.name)
+        assertEquals(78945.0, success2.taka, 0.01)
+
+        val result3 = BanglaPriceParser.parse("চাল ৫ কেজি দুই হাজার নয়শো নিরানব্বই")
+        assertTrue(result3 is ParseResult.Success)
+        val success3 = result3 as ParseResult.Success
+        assertEquals("চাল 5 কেজি", success3.name)
+        assertEquals(2999.0, success3.taka, 0.01)
+    }
+
+    @Test
+    fun parse_mixedLargeNumbers() {
+        val result1 = BanglaPriceParser.parse("জমি সাত লক্ষ ৭৮ হাজার টাকা")
+        assertTrue(result1 is ParseResult.Success)
+        val success1 = result1 as ParseResult.Success
+        assertEquals("জমি", success1.name)
+        assertEquals(778000.0, success1.taka, 0.01)
+
+        val result2 = BanglaPriceParser.parse("ল্যাপটপ ৭৮ হাজার ৯৪৫ টাকা")
+        assertTrue(result2 is ParseResult.Success)
+        val success2 = result2 as ParseResult.Success
+        assertEquals("ল্যাপটপ", success2.name)
+        assertEquals(78945.0, success2.taka, 0.01)
+    }
+
+    @Test
+    fun parse_quantityWithPriceAndWithoutPrice() {
+        val resultWithPrice = BanglaPriceParser.parse("চাল ৫ কেজি পাঁচ হাজার টাকা")
+        assertTrue(resultWithPrice is ParseResult.Success)
+        val successOne = resultWithPrice as ParseResult.Success
+        assertEquals("চাল 5 কেজি", successOne.name)
+        assertEquals(5000.0, successOne.taka, 0.01)
+
+        val resultWithDigitPrice = BanglaPriceParser.parse("চাল ৫ কেজি ৫০ টাকা")
+        assertTrue(resultWithDigitPrice is ParseResult.Success)
+        val successTwo = resultWithDigitPrice as ParseResult.Success
+        assertEquals("চাল 5 কেজি", successTwo.name)
+        assertEquals(50.0, successTwo.taka, 0.01)
+
+        val resultWithoutPrice = BanglaPriceParser.parse("চাল ৫ কেজি")
+        assertTrue(resultWithoutPrice is ParseResult.Failure)
+    }
+
+    @Test
+    fun parse_quantitiesIsolatedFromPrice() {
+        val oil = BanglaPriceParser.parse("সয়াবিন তেল ২ লিটার ৪৫০ টাকা")
+        assertTrue(oil is ParseResult.Success)
+        val successOil = oil as ParseResult.Success
+        assertEquals("সয়াবিন তেল 2 লিটার", successOil.name)
+        assertEquals(450.0, successOil.taka, 0.01)
+
+        val beef = BanglaPriceParser.parse("গরুর মাংস ২ কেজি ১৮০০")
+        assertTrue(beef is ParseResult.Success)
+        val successBeef = beef as ParseResult.Success
+        assertEquals("গরুর মাংস 2 কেজি", successBeef.name)
+        assertEquals(1800.0, successBeef.taka, 0.01)
+    }
+
+    @Test
     fun parse_onlyNumberNoItem() {
         val result = BanglaPriceParser.parse("১২০")
         assertTrue(result is ParseResult.Success)
@@ -134,5 +224,84 @@ class BanglaPriceParserTest {
         val success = result as ParseResult.Success
         assertEquals("গরুর মাংস", success.name)
         assertEquals(850.0, success.taka, 0.01)
+    }
+
+    @Test
+    fun parse_target5999WordVariants() {
+        val cases = mapOf(
+            "পাঁচ হাজার নয়শো নিরানব্বই" to 5999.0,
+            "পাঁচ হাজার নইশো নিরানব্বই টাকা" to 5999.0,
+            "পাঁচ হাজার নয়শত নিরানবই টাকা" to 5999.0,
+            "চাল ৫ হাজার ৯৯৯ টাকা" to 5999.0
+        )
+        for ((input, expected) in cases) {
+            val result = BanglaPriceParser.parse(input)
+            assertTrue("Failed for: $input -> $result", result is ParseResult.Success)
+            assertEquals(expected, (result as ParseResult.Success).taka, 0.01)
+        }
+    }
+
+    @Test
+    fun parse_target78945WordVariants() {
+        val cases = mapOf(
+            "আটাত্তর হাজার নয়শত পঁয়তাল্লিশ" to 78945.0,
+            "আঠাত্তর হাজার নয়শো পয়তাল্লিশ টাকা" to 78945.0,
+            "মোবাইল ৭৮ হাজার ৯৪৫ টাকা" to 78945.0
+        )
+        for ((input, expected) in cases) {
+            val result = BanglaPriceParser.parse(input)
+            assertTrue("Failed for: $input -> $result", result is ParseResult.Success)
+            assertEquals(expected, (result as ParseResult.Success).taka, 0.01)
+        }
+    }
+
+    @Test
+    fun parse_targetLakhVariants() {
+        val cases = mapOf(
+            "সাত লক্ষ ৭৮ হাজার" to 778000.0,
+            "সাত লাখ আটাত্তর হাজার টাকা" to 778000.0,
+            "জমি ৭ লক্ষ ৭৮ হাজার ৯৪৫ টাকা" to 778945.0
+        )
+        for ((input, expected) in cases) {
+            val result = BanglaPriceParser.parse(input)
+            assertTrue("Failed for: $input -> $result", result is ParseResult.Success)
+            assertEquals(expected, (result as ParseResult.Success).taka, 0.01)
+        }
+    }
+
+    @Test
+    fun parse_hierarchyRejectsOutOfOrder() {
+        val result = BanglaPriceParser.parse("হাজার লাখ")
+        if (result is ParseResult.Success) {
+            assertTrue(result.taka < 1e8)
+        } else {
+            assertTrue(result is ParseResult.Failure)
+        }
+    }
+
+    @Test
+    fun parse_bareScalesAndPunctuation() {
+        val thousand = BanglaPriceParser.parse("চাল হাজার টাকা")
+        assertTrue(thousand is ParseResult.Success)
+        assertEquals(1000.0, (thousand as ParseResult.Success).taka, 0.01)
+
+        val lakh = BanglaPriceParser.parse("জমি ১,২০,০০০ টাকা,")
+        assertTrue(lakh is ParseResult.Success)
+        assertEquals(120000.0, (lakh as ParseResult.Success).taka, 0.01)
+
+        val symbol = BanglaPriceParser.parse("ডাল ৳৫০")
+        assertTrue(symbol is ParseResult.Success)
+        assertEquals(50.0, (symbol as ParseResult.Success).taka, 0.01)
+    }
+
+    @Test
+    fun parse_paisaAndDecimalWords() {
+        val paisa = BanglaPriceParser.parse("চাল পঞ্চাশ টাকা পঞ্চাশ পয়সা")
+        assertTrue(paisa is ParseResult.Success)
+        assertEquals(50.50, (paisa as ParseResult.Success).taka, 0.01)
+
+        val decimal = BanglaPriceParser.parse("তেল পঞ্চাশ দশমিক পাঁচ শূন্য টাকা")
+        assertTrue(decimal is ParseResult.Success)
+        assertEquals(50.50, (decimal as ParseResult.Success).taka, 0.01)
     }
 }
