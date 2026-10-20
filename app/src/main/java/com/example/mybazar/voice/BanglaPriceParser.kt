@@ -4,7 +4,11 @@ import java.text.Normalizer
 
 sealed class ParseResult {
     data class Success(val name: String, val taka: Double, val rawText: String) : ParseResult()
-    data class Failure(val reason: String, val rawText: String) : ParseResult()
+    data class Failure(
+        val reason: String,
+        val rawText: String,
+        val suggestedName: String = ""
+    ) : ParseResult()
 }
 
 object BanglaPriceParser {
@@ -24,13 +28,13 @@ object BanglaPriceParser {
         "সাতশো" to 700.0, "সাতশত" to 700.0, "সাতশ" to 700.0,
         "আটশো" to 800.0, "আটশত" to 800.0, "আটশ" to 800.0,
         "নয়শো" to 900.0, "নয়শত" to 900.0, "নয়শ" to 900.0, "নয়শো" to 900.0, "নয়শত" to 900.0, "নয়শ" to 900.0,
-        "নইশো" to 900.0, "নইশত" to 900.0, "নইশ" to 900.0,
+        "নইশো" to 900.0, "নইশত" to 900.0, "নইশ" to 900.0, "নয়সো" to 900.0, "নয়সো" to 900.0, "নইসো" to 900.0,
         "দেড়শো" to 150.0, "দেড়শো" to 150.0, "দেড়শত" to 150.0, "দেড়শত" to 150.0, "দেড়শ" to 150.0, "দেড়শ" to 150.0,
         "আড়াইশো" to 250.0, "আড়াইশো" to 250.0, "আড়াইশত" to 250.0, "আড়াইশত" to 250.0, "আড়াইশ" to 250.0, "আড়াইশ" to 250.0
     )
 
     private val numberWords = mapOf(
-        "শূন্য" to 0.0, "শুন্য" to 0.0, "জিরো" to 0.0,
+        "শূন্য" to 0.0, "শুন্য" to 0.0, "জিরো" to 0.0, "zero" to 0.0,
         "এক" to 1.0, "একটা" to 1.0, "একটি" to 1.0,
         "দুই" to 2.0, "দু" to 2.0, "দুটো" to 2.0, "দুইটা" to 2.0, "দুটি" to 2.0, "দুটা" to 2.0,
         "তিন" to 3.0, "তিনটা" to 3.0, "তিনটি" to 3.0, "তিনটে" to 3.0,
@@ -65,7 +69,7 @@ object BanglaPriceParser {
         "সত্তর" to 70.0, "সত্তুর" to 70.0,
         "একাত্তর" to 71.0, "বাহাত্তর" to 72.0, "তিহাত্তর" to 73.0, "চুয়াত্তর" to 74.0,
         "পঁচাত্তর" to 75.0, "পচাত্তর" to 75.0, "ছিয়াত্তর" to 76.0, "ছিয়াত্তর" to 76.0,
-        "সাতাত্তর" to 77.0, "আটাত্তর" to 78.0, "আঠাত্তর" to 78.0, "আঠত্তর" to 78.0,
+        "সাতাত্তর" to 77.0, "আটাত্তর" to 78.0, "আঠাত্তর" to 78.0, "আঠত্তর" to 78.0, "আটাওত্তর" to 78.0,
         "ঊনআশি" to 79.0, "উনআশি" to 79.0,
         "আশি" to 80.0,
         "একাশি" to 81.0, "বিরাশি" to 82.0, "তিরাশি" to 83.0, "চুরাশি" to 84.0,
@@ -75,21 +79,23 @@ object BanglaPriceParser {
         "নব্বই" to 90.0, "নবই" to 90.0,
         "একানব্বই" to 91.0, "বিরানব্বই" to 92.0, "তিরানব্বই" to 93.0, "চুরানব্বই" to 94.0,
         "পঁচানব্বই" to 95.0, "পচানব্বই" to 95.0, "ছিয়ানব্বই" to 96.0, "ছিয়ানব্বই" to 96.0,
-        "সাতানব্বই" to 97.0, "আটানব্বই" to 98.0, "নিরানব্বই" to 99.0, "নিরানবই" to 99.0,
+        "সাতানব্বই" to 97.0, "আটানব্বই" to 98.0, "নিরানব্বই" to 99.0, "নিরানবই" to 99.0, "নিরানব্বয়" to 99.0,
         "দেড়" to 1.5, "দেড়" to 1.5, "দের" to 1.5, "ডের" to 1.5,
         "আড়াই" to 2.5, "আড়াই" to 2.5, "আরাই" to 2.5,
-        "সোয়া" to 0.25, "সোয়া" to 0.25, "পৌনে" to -0.25, "পোনে" to -0.25,
         "আধা" to 0.5, "অর্ধেক" to 0.5, "হাফ" to 0.5
     )
 
     private val scales = mapOf(
-        "শত" to 100.0, "শো" to 100.0, "শ" to 100.0, "সো" to 100.0,
-        "হাজার" to 1000.0, "হাজর" to 1000.0,
+        "শত" to 100.0, "শো" to 100.0, "সো" to 100.0, "hundred" to 100.0,
+        "হাজার" to 1000.0, "হাজর" to 1000.0, "হাজারে" to 1000.0, "হাজারের" to 1000.0, "thousand" to 1000.0,
         "লাখ" to 100000.0, "লক্ষ" to 100000.0, "লাক্ষ" to 100000.0, "লাক" to 100000.0,
-        "মিলিয়ন" to 1000000.0,
-        "কোটি" to 10000000.0, "কৌটি" to 10000000.0,
+        "lakh" to 100000.0, "lac" to 100000.0,
+        "মিলিয়ন" to 1000000.0, "million" to 1000000.0,
+        "কোটি" to 10000000.0, "কৌটি" to 10000000.0, "crore" to 10000000.0,
         "বিলিয়ন" to 1000000000.0
     )
+
+    private val hundredJoiners = setOf("শত", "শো", "শ", "সো")
 
     private val quantityUnits = setOf(
         "কেজি", "কেজির", "কেজিটা", "কেজিটি", "কিলো", "কিলোগ্রাম", "kg", "kgs", "kilo", "kilogram",
@@ -98,17 +104,28 @@ object BanglaPriceParser {
         "হালি", "হালির", "ডজন", "ডজনের", "dozen",
         "পিস", "পিসেস", "piece", "pieces", "pcs",
         "বস্তা", "বস্তার", "প্যাকেট", "প্যাকেটের", "packet", "pack", "বক্স", "box",
-        "গজ", "মিটার", "meter", "ফুট", "feet"
+        "গজ", "মিটার", "meter", "ফুট", "feet",
+        "টা", "টি", "টে", "খানা", "খানি"
     )
 
-    private val decimalWords = setOf("দশমিক", "দসমিক", "পয়েন্ট", "point", ".")
+    private val decimalWords = setOf("দশমিক", "দসমিক", "পয়েন্ট", "পয়েন্ট", "point")
     private val paisaWords = setOf(
         "পয়সা", "পয়সা", "পয়সার", "পয়সায়", "পইসা", "paisa", "poisha", "poisa"
     )
 
     private val currencyWords = setOf(
         "টাকা", "টেকা", "টাকার", "টাকায়", "টাকায়", "টাকাতে", "টাকাটা",
-        "taka", "takas", "tk", "টাক", "টাকাগুলো"
+        "taka", "takas", "tk", "টাক", "টাকাগুলো",
+        "দাম", "দামে", "মূল্য", "মুল্য", "price"
+    )
+
+    private val fillerWords = setOf(
+        "এর", "হলো", "হচ্ছে", "করে", "দিলাম", "কিনলাম", "কিনেছি", "হল", "হয়েছে", "হয়েছে"
+    )
+
+    private val onesForHundredMerge = setOf(
+        "এক", "দুই", "তিন", "চার", "পাঁচ", "পাচ", "ছয়", "ছয়", "সাত", "আট",
+        "নয়", "নয়", "নই", "দেড়", "দেড়", "আড়াই", "আড়াই"
     )
 
     private enum class TokenType { TEXT, NUMBER, UNIT, CURRENCY }
@@ -126,11 +143,9 @@ object BanglaPriceParser {
             return ParseResult.Failure("Empty input text", rawText ?: "")
         }
 
-        // 1. Normalize and Tokenize
         val rawTokens = normalizeAndTokenize(rawText)
         if (rawTokens.isEmpty()) return ParseResult.Failure("No words found", rawText)
 
-        // 2. Lexical Role Tagger
         val tokens = rawTokens.mapIndexed { idx, t ->
             val lower = t.lowercase()
             val type = when {
@@ -142,10 +157,8 @@ object BanglaPriceParser {
             Token(index = idx, rawText = t, text = lower, type = type)
         }
 
-        // 3. Quantity Binding (NUMBER + UNIT -> QUANTITY)
         for (i in tokens.indices) {
             if (tokens[i].type == TokenType.UNIT) {
-                // Find preceding contiguous NUMBER tokens and tag them as isQuantityNumber
                 var k = i - 1
                 while (k >= 0 && tokens[k].type == TokenType.NUMBER) {
                     tokens[k].isQuantityNumber = true
@@ -156,47 +169,67 @@ object BanglaPriceParser {
 
         val currencyIndices = tokens.filter { it.type == TokenType.CURRENCY }.map { it.index }
         val currencyIndex = currencyIndices.lastOrNull() ?: -1
+        val hasPrecedingUnit = tokens.any { it.type == TokenType.UNIT }
+
+        val spans = mutableListOf<IntRange>()
+        var spanStart = -1
+        for (i in tokens.indices) {
+            val eligible = tokens[i].type == TokenType.NUMBER && !tokens[i].isQuantityNumber
+            if (eligible) {
+                if (spanStart < 0) spanStart = i
+            } else if (spanStart >= 0) {
+                spans.add(spanStart until i)
+                spanStart = -1
+            }
+        }
+        if (spanStart >= 0) spans.add(spanStart until tokens.size)
 
         var bestNumber: Double? = null
         var bestStartIdx = -1
         var bestEndIdx = -1
         var bestScore = Long.MIN_VALUE
 
-        // 4. Grammar Price Evaluation across unassigned NUMBER tokens
-        for (i in tokens.indices) {
-            for (j in i until tokens.size) {
-                // Skip windows that intersect currency words or assigned quantity numbers
-                if (currencyIndices.any { it in i..j }) continue
-                if (paisaWords.contains(tokens[j].text)) continue
-                if (tokens.subList(i, j + 1).all { it.isQuantityNumber }) continue
-
-                val subListTexts = tokens.subList(i, j + 1).map { it.text }
-                val value = evaluateExpressionSegment(subListTexts) ?: continue
+        for (span in spans) {
+            for (start in span.first..span.last) {
+                val slice = tokens.subList(start, span.last + 1)
+                if (slice.any { it.isQuantityNumber }) continue
+                val value = evaluateExpressionSegment(slice.map { it.text }) ?: continue
                 if (value <= 0.0 || value >= 1e10) continue
-
-                val isQty = tokens.subList(i, j + 1).any { it.isQuantityNumber }
-                val score = scoreCandidate(i, j, tokens.size, currencyIndex, isQty)
-
+                val score = scoreCandidate(
+                    i = start,
+                    j = span.last,
+                    currencyIndex = currencyIndex,
+                    spanLength = span.last - start,
+                    usedImpliedScaleOnly = isImpliedScaleOnly(slice.map { it.text })
+                )
                 if (bestNumber == null || score > bestScore ||
-                    (score == bestScore && (j - i) > (bestEndIdx - bestStartIdx))
+                    (score == bestScore && (span.last - start) > (bestEndIdx - bestStartIdx))
                 ) {
                     bestNumber = value
-                    bestStartIdx = i
-                    bestEndIdx = j
+                    bestStartIdx = start
+                    bestEndIdx = span.last
                     bestScore = score
                 }
             }
         }
 
-        if (bestNumber == null || bestScore < -500_000L) {
-            return ParseResult.Failure("কোন টাকা/দাম পাওয়া যায়নি", rawText)
+        val suggestedName = cleanItemName(
+            tokens.filter { it.type == TokenType.TEXT || it.type == TokenType.UNIT || it.isQuantityNumber }
+                .joinToString(" ") { it.rawText }
+        ).ifBlank { cleanItemName(rawText) }
+
+        if (bestNumber == null || bestScore < 0L) {
+            return ParseResult.Failure("কোন টাকা/দাম পাওয়া যায়নি", rawText, suggestedName)
+        }
+
+        if (!isReliablePrice(bestNumber, currencyIndex != -1, hasPrecedingUnit, bestStartIdx, bestEndIdx, tokens)) {
+            return ParseResult.Failure("কোন টাকা/দাম পাওয়া যায়নি", rawText, suggestedName)
         }
 
         var finalValue = bestNumber
         var finalEndIdx = bestEndIdx
         val consumedExtra = mutableSetOf<Int>()
 
-        // Check for paisa after currency (e.g., "50 টাকা 50 পয়সা")
         if (currencyIndex != -1 && currencyIndex + 1 < tokens.size) {
             val paisaIdx = (currencyIndex + 1 until tokens.size).firstOrNull { paisaWords.contains(tokens[it].text) }
             if (paisaIdx != null) {
@@ -212,13 +245,15 @@ object BanglaPriceParser {
             }
         }
 
-        // 5. Item Name Reconstruction (Keep TEXT + QUANTITY tokens, exclude PRICE & CURRENCY)
         val priceAndCurrencyIndices = mutableSetOf<Int>()
         for (k in bestStartIdx..finalEndIdx) priceAndCurrencyIndices.add(k)
         priceAndCurrencyIndices.addAll(consumedExtra)
         if (currencyIndex != -1) priceAndCurrencyIndices.add(currencyIndex)
+        currencyIndices.forEach { priceAndCurrencyIndices.add(it) }
 
-        val nameTokens = tokens.filterIndexed { idx, _ -> !priceAndCurrencyIndices.contains(idx) }
+        val nameTokens = tokens.filterIndexed { idx, token ->
+            !priceAndCurrencyIndices.contains(idx) && !fillerWords.contains(token.text)
+        }
         val cleanName = cleanItemName(nameTokens.joinToString(" ") { it.rawText })
 
         return ParseResult.Success(
@@ -228,25 +263,65 @@ object BanglaPriceParser {
         )
     }
 
-    private fun isNumericToken(token: String): Boolean {
-        return token.toDoubleOrNull() != null ||
-                compoundHundreds.containsKey(token) ||
-                numberWords.containsKey(token) ||
-                scales.containsKey(token)
+    fun looksLikeItemWithoutPrice(rawText: String?): Boolean {
+        val result = parse(rawText)
+        if (result is ParseResult.Success) return false
+        val tokens = normalizeAndTokenize(rawText ?: "")
+        if (tokens.isEmpty()) return false
+        return tokens.any { quantityUnits.contains(it.lowercase()) } ||
+            tokens.any { it.any { ch -> ch.isLetter() } }
     }
 
-    private fun scoreCandidate(i: Int, j: Int, n: Int, currencyIndex: Int, isQuantityNumber: Boolean): Long {
-        if (isQuantityNumber) {
-            return -1_000_000L + j * 1_000L
-        }
+    private fun isReliablePrice(
+        value: Double,
+        hasCurrency: Boolean,
+        hasUnit: Boolean,
+        start: Int,
+        end: Int,
+        tokens: List<Token>
+    ): Boolean {
+        if (hasCurrency) return true
+        val words = tokens.subList(start, end + 1).map { it.text }
+        if (words.any { scales.containsKey(it) || compoundHundreds.containsKey(it) }) return true
+        if (hasUnit && start > 0 && tokens.take(start).any { it.type == TokenType.UNIT }) return true
+        if (value >= 10.0) return true
+        return tokens.none { it.type == TokenType.TEXT || it.type == TokenType.UNIT }
+    }
 
+    private fun isNumericToken(token: String): Boolean {
+        return token.toDoubleOrNull() != null ||
+            compoundHundreds.containsKey(token) ||
+            numberWords.containsKey(token) ||
+            scales.containsKey(token) ||
+            decimalWords.contains(token) ||
+            paisaWords.contains(token)
+    }
+
+    private fun isImpliedScaleOnly(words: List<String>): Boolean {
+        if (words.isEmpty()) return false
+        val hasExplicitNumber = words.any { word ->
+            word.toDoubleOrNull() != null || numberWords.containsKey(word) || compoundHundreds.containsKey(word)
+        }
+        return !hasExplicitNumber && words.any { scales.containsKey(it) }
+    }
+
+    private fun scoreCandidate(
+        i: Int,
+        j: Int,
+        currencyIndex: Int,
+        spanLength: Int,
+        usedImpliedScaleOnly: Boolean
+    ): Long {
+        if (usedImpliedScaleOnly && currencyIndex == -1) {
+            return -1L
+        }
         val anchor: Long = when {
             currencyIndex == -1 -> 0L
             j == currencyIndex - 1 -> 10_000L
             j < currencyIndex -> 5_000L - (currencyIndex - 1 - j) * 10L
             else -> 1_000L - (j - currencyIndex) * 10L
         }
-        return anchor * 1_000_000L + j * 1_000L + (j - i)
+        return anchor * 1_000_000L + j * 1_000L + spanLength + i
     }
 
     private fun evaluateExpressionSegment(words: List<String>): Double? {
@@ -257,15 +332,16 @@ object BanglaPriceParser {
         var currentSegment = 0.0
         var lastScale = Double.MAX_VALUE
         var expressionIsValid = false
+        var awaitingHundredRemainder = false
 
         var idx = 0
         while (idx < words.size) {
             val token = words[idx].lowercase()
 
             if (decimalWords.contains(token)) {
-                val (fraction, consumed) = parseDecimalFraction(words, idx + 1)
-                    ?: return null
+                val (fraction, consumed) = parseDecimalFraction(words, idx + 1) ?: return null
                 currentSegment += fraction
+                awaitingHundredRemainder = false
                 expressionIsValid = true
                 idx += 1 + consumed
                 continue
@@ -276,58 +352,68 @@ object BanglaPriceParser {
                 if (base <= 0.0) return null
                 currentSubTotal = 0.0
                 currentSegment = base / 100.0
+                awaitingHundredRemainder = false
                 expressionIsValid = true
                 idx++
                 continue
             }
 
             val primitiveDigit = token.toDoubleOrNull()
-            if (primitiveDigit != null) {
-                currentSegment += primitiveDigit
-                expressionIsValid = true
-                idx++
-                continue
-            }
-
             val compound = compoundHundreds[token]
-            if (compound != null) {
-                currentSegment += compound
-                expressionIsValid = true
-                idx++
-                continue
-            }
-
             val numVal = numberWords[token]
-            if (numVal != null) {
-                currentSegment += numVal
-                expressionIsValid = true
-                idx++
-                continue
-            }
-
             val factor = scales[token]
-            if (factor != null) {
-                if (factor == 100.0) {
-                    if (lastScale <= 100.0) return null
-                    if (currentSegment == 0.0 && currentSubTotal == 0.0) currentSegment = 1.0
-                    currentSubTotal += currentSegment * factor
-                    currentSegment = 0.0
-                    lastScale = factor
-                } else {
-                    if (factor >= lastScale) return null
-                    var base = currentSubTotal + currentSegment
-                    if (base == 0.0) base = 1.0
-                    grandTotal += base * factor
-                    currentSubTotal = 0.0
-                    currentSegment = 0.0
-                    lastScale = factor
-                }
-                expressionIsValid = true
-                idx++
-                continue
-            }
 
-            return null
+            when {
+                primitiveDigit != null -> {
+                    if (currentSegment != 0.0 && !awaitingHundredRemainder) return null
+                    if (awaitingHundredRemainder && (primitiveDigit < 0.0 || primitiveDigit >= 100.0)) return null
+                    currentSegment += primitiveDigit
+                    awaitingHundredRemainder = false
+                    expressionIsValid = true
+                    idx++
+                }
+
+                compound != null -> {
+                    if (currentSegment != 0.0 && !awaitingHundredRemainder) return null
+                    currentSegment += compound
+                    awaitingHundredRemainder = true
+                    expressionIsValid = true
+                    idx++
+                }
+
+                numVal != null -> {
+                    if (currentSegment != 0.0 && !awaitingHundredRemainder) return null
+                    if (awaitingHundredRemainder && (numVal < 0.0 || numVal >= 100.0)) return null
+                    currentSegment += numVal
+                    awaitingHundredRemainder = false
+                    expressionIsValid = true
+                    idx++
+                }
+
+                factor != null -> {
+                    if (factor == 100.0) {
+                        if (lastScale <= 100.0) return null
+                        if (currentSegment == 0.0 && currentSubTotal == 0.0) currentSegment = 1.0
+                        currentSubTotal += currentSegment * factor
+                        currentSegment = 0.0
+                        lastScale = factor
+                        awaitingHundredRemainder = true
+                    } else {
+                        if (factor >= lastScale) return null
+                        var base = currentSubTotal + currentSegment
+                        if (base == 0.0) base = 1.0
+                        grandTotal += base * factor
+                        currentSubTotal = 0.0
+                        currentSegment = 0.0
+                        lastScale = factor
+                        awaitingHundredRemainder = false
+                    }
+                    expressionIsValid = true
+                    idx++
+                }
+
+                else -> return null
+            }
         }
 
         val parsedValue = grandTotal + currentSubTotal + currentSegment
@@ -372,10 +458,89 @@ object BanglaPriceParser {
         s = s.replace(",", "").replace("，", "").replace("٬", "")
         s = s.replace(Regex("(?<!\\d)\\.|\\.(?!\\d)"), " ")
         s = s.replace(Regex("[।॥!?:;()\\[\\]{}'\"“”‘’ʼ′`´~@#\$%^&*+=|/\\\\<>…—–\\-]"), " ")
-
+        s = s.replace(Regex("(\\d)(\\p{L})"), "$1 $2")
+        s = s.replace(Regex("(\\p{L})(\\d)"), "$1 $2")
         s = s.lowercase().replace(Regex("\\s+"), " ").trim()
         if (s.isEmpty()) return emptyList()
-        return s.split(" ").map { it.trim() }.filter { it.isNotEmpty() }
+
+        val rough = s.split(" ").map { it.trim() }.filter { it.isNotEmpty() }
+        val split = rough.flatMap { splitGluedToken(it) }.filter { it.isNotEmpty() && !fillerWords.contains(it) }
+        return mergeSplitHundreds(split)
+    }
+
+    private fun splitGluedToken(token: String): List<String> {
+        if (token.toDoubleOrNull() != null ||
+            compoundHundreds.containsKey(token) ||
+            numberWords.containsKey(token) ||
+            scales.containsKey(token) ||
+            quantityUnits.contains(token) ||
+            currencyWords.contains(token) ||
+            decimalWords.contains(token)
+        ) {
+            return listOf(token)
+        }
+
+        val scaleKeys = scales.keys.sortedByDescending { it.length }
+        for (scale in scaleKeys) {
+            if (token.endsWith(scale) && token.length > scale.length) {
+                val prefix = token.removeSuffix(scale)
+                if (prefix.toDoubleOrNull() != null ||
+                    numberWords.containsKey(prefix) ||
+                    compoundHundreds.containsKey(prefix)
+                ) {
+                    return listOf(prefix, scale)
+                }
+            }
+        }
+
+        val suffixes = (quantityUnits + currencyWords).sortedByDescending { it.length }
+        for (suffix in suffixes) {
+            if (token.endsWith(suffix) && token.length > suffix.length) {
+                val prefix = token.removeSuffix(suffix)
+                if (prefix.toDoubleOrNull() != null ||
+                    numberWords.containsKey(prefix) ||
+                    compoundHundreds.containsKey(prefix)
+                ) {
+                    return listOf(prefix, suffix)
+                }
+            }
+        }
+
+        val compounds = compoundHundreds.keys.sortedByDescending { it.length }
+        for (compound in compounds) {
+            if (token.startsWith(compound) && token.length > compound.length) {
+                val suffix = token.removePrefix(compound)
+                if (numberWords.containsKey(suffix) || suffix.toDoubleOrNull() != null) {
+                    return listOf(compound, suffix)
+                }
+            }
+        }
+
+        return listOf(token)
+    }
+
+    private fun mergeSplitHundreds(tokens: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < tokens.size) {
+            val current = tokens[i]
+            val next = tokens.getOrNull(i + 1)
+            if (next != null && onesForHundredMerge.contains(current) && hundredJoiners.contains(next)) {
+                val glued = current + next
+                when {
+                    compoundHundreds.containsKey(glued) -> out.add(glued)
+                    else -> {
+                        out.add(current)
+                        out.add(next)
+                    }
+                }
+                i += 2
+            } else {
+                out.add(current)
+                i++
+            }
+        }
+        return out
     }
 
     private fun cleanItemName(text: String): String {

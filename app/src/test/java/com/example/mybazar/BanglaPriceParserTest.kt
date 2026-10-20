@@ -304,4 +304,58 @@ class BanglaPriceParserTest {
         assertTrue(decimal is ParseResult.Success)
         assertEquals(50.50, (decimal as ParseResult.Success).taka, 0.01)
     }
+
+    @Test
+    fun parse_acceptanceExamples() {
+        val cases = listOf(
+            Triple("সয়াবিন তেল ২ লিটার ৪৫০ টাকা", "সয়াবিন তেল 2 লিটার", 450.0),
+            Triple("চাল ৫ কেজি দুই হাজার নয়শো নিরানব্বই", "চাল 5 কেজি", 2999.0),
+            Triple("ফোন পাঁচ হাজার নয়শো নিরানব্বই", "ফোন", 5999.0),
+            Triple("মোবাইল আটাত্তর হাজার নয়শত পঁয়তাল্লিশ টাকা", "মোবাইল", 78945.0),
+            Triple("ল্যাপটপ ৭৮ হাজার ৯৪৫ টাকা", "ল্যাপটপ", 78945.0),
+            Triple("জমি সাত লক্ষ ৭৮ হাজার টাকা", "জমি", 778000.0),
+            Triple("জমি ৭ লক্ষ ৭৮ হাজার ৯৪৫ টাকা", "জমি", 778945.0),
+            Triple("গরুর মাংস ৮৫০ টাকা", "গরুর মাংস", 850.0)
+        )
+        for ((input, expectedName, expectedTaka) in cases) {
+            val result = BanglaPriceParser.parse(input)
+            assertTrue("Failed for: $input -> $result", result is ParseResult.Success)
+            val success = result as ParseResult.Success
+            assertEquals("Name mismatch for: $input", expectedName, success.name)
+            assertEquals("Amount mismatch for: $input", expectedTaka, success.taka, 0.01)
+        }
+    }
+
+    @Test
+    fun parse_sttGluedAndSplitVariants() {
+        val cases = mapOf(
+            "পাঁচহাজার নয় শো নিরানব্বই" to 5999.0,
+            "ফোন পাচ হাজার নইশো নিরানব্বই" to 5999.0,
+            "তেল 450টাকা" to 450.0,
+            "সয়াবিন তেল ২লিটার ৪৫০" to 450.0,
+            "চাল 5 কেজি 2000 টাকা" to 2000.0
+        )
+        for ((input, expected) in cases) {
+            val result = BanglaPriceParser.parse(input)
+            assertTrue("Failed for: $input -> $result", result is ParseResult.Success)
+            assertEquals("Amount mismatch for: $input", expected, (result as ParseResult.Success).taka, 0.01)
+        }
+    }
+
+    @Test
+    fun parse_doesNotAddQuantityDigitsOntoPrice() {
+        val result = BanglaPriceParser.parse("সয়াবিন তেল 2 450")
+        assertTrue(result is ParseResult.Success)
+        val success = result as ParseResult.Success
+        assertEquals(450.0, success.taka, 0.01)
+        assertEquals("সয়াবিন তেল 2", success.name)
+    }
+
+    @Test
+    fun parse_missingPriceSuggestsItemName() {
+        val result = BanglaPriceParser.parse("চাল ৫ কেজি")
+        assertTrue(result is ParseResult.Failure)
+        val failure = result as ParseResult.Failure
+        assertEquals("চাল 5 কেজি", failure.suggestedName)
+    }
 }

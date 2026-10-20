@@ -47,21 +47,8 @@ class ShoppingViewModel(
             return
         }
 
-        var bestSuccess: ParseResult.Success? = null
-
-        for (text in recognizedTexts) {
-            val parseResult = BanglaPriceParser.parse(text)
-            if (parseResult is ParseResult.Success) {
-                if (bestSuccess == null) {
-                    bestSuccess = parseResult
-                } else {
-                    val prevHasConsecutiveZeros = bestSuccess.taka >= 10000 && (bestSuccess.taka.toLong() % 1000 in 90..100)
-                    if (prevHasConsecutiveZeros && parseResult.taka > 0) {
-                        bestSuccess = parseResult
-                    }
-                }
-            }
-        }
+        val parsed = recognizedTexts.map { BanglaPriceParser.parse(it) }
+        val bestSuccess = parsed.filterIsInstance<ParseResult.Success>().firstOrNull()
 
         if (bestSuccess != null) {
             _internalState.update {
@@ -71,15 +58,23 @@ class ShoppingViewModel(
                         name = bestSuccess.name,
                         taka = bestSuccess.taka
                     ),
+                    showManualAddDialog = false,
                     statusMessage = "শোনা গেছে: \"${bestSuccess.rawText}\""
                 )
             }
         } else {
             val firstText = recognizedTexts.firstOrNull() ?: ""
+            val failure = parsed.firstOrNull() as? ParseResult.Failure
+            val suggestedName = failure?.suggestedName?.ifBlank { firstText } ?: firstText
             _internalState.update {
                 it.copy(
-                    statusMessage = "শোনা গেছে: \"$firstText\" (দাম উদ্ধার করা যায়নি, হাতে লিখুন)",
-                    showManualAddDialog = true
+                    draftItem = DraftItem(
+                        rawText = firstText,
+                        name = suggestedName,
+                        taka = 0.0
+                    ),
+                    showManualAddDialog = false,
+                    statusMessage = "শোনা গেছে: \"$firstText\" (দাম উদ্ধার করা যায়নি, দাম লিখুন)"
                 )
             }
         }

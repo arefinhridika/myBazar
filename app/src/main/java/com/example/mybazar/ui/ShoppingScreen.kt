@@ -1,8 +1,10 @@
 package com.example.mybazar.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,12 +24,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -43,11 +47,15 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,8 +63,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.example.mybazar.data.ShoppingItem
+import com.example.mybazar.voice.BanglaPriceParser
+import com.example.mybazar.voice.ParseResult
+import com.example.mybazar.voice.PauseTolerantSpeechCapture
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,30 +83,33 @@ fun ShoppingScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val speechLauncher = rememberLauncherForActivityResult(
+    var isListening by remember { mutableStateOf(false) }
+    var pendingVoicePrefix by remember { mutableStateOf<String?>(null) }
+    val pendingVoicePrefixRef = remember { mutableStateOf<String?>(null) }
+
+    val fallbackSpeechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val data = result.data
-            val matches = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             viewModel.processVoiceResults(matches)
         }
     }
 
-    val launchVoiceInput = {
+    val launchFallbackRecognizer = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 3500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 8000L)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ৫ কেজি ৫০০ টাকা)")
         }
         try {
-            speechLauncher.launch(intent)
+            fallbackSpeechLauncher.launch(intent)
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(
                 context,
@@ -101,6 +117,87 @@ fun ShoppingScreen(
                 Toast.LENGTH_LONG
             ).show()
             viewModel.openManualAddDialog()
+        }
+    }
+
+    val speechCapture = remember {
+        PauseTolerantSpeechCapture(
+            context = context.applicationContext,
+            onFinalResults = { matches ->
+                val prefix = pendingVoicePrefixRef.value
+                val combined = if (prefix.isNullOrBlank()) {
+                    matches
+                } else {
+                    matches.map { "$prefix $it" }
+                }
+                val hasPrice = combined.any { BanglaPriceParser.parse(it) is ParseResult.Success }
+                if (!hasPrice && prefix == null && BanglaPriceParser.looksLikeItemWithoutPrice(matches.firstOrNull())) {
+                    pendingVoicePrefix = matches.first()
+                    pendingVoicePrefixRef.value = matches.first()
+                    Toast.makeText(context, "দাম বলুন (যেমন: দুই হাজার টাকা)", Toast.LENGTH_SHORT).show()
+                } else {
+                    pendingVoicePrefix = null
+                    pendingVoicePrefixRef.value = null
+                    viewModel.processVoiceResults(combined)
+                }
+            },
+            onError = { message ->
+                val prefix = pendingVoicePrefixRef.value
+                if (!prefix.isNullOrBlank()) {
+                    pendingVoicePrefix = null
+                    pendingVoicePrefixRef.value = null
+                    viewModel.processVoiceResults(listOf(prefix))
+                } else {
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    viewModel.processVoiceResults(null)
+                }
+            },
+            onListeningChanged = { listening -> isListening = listening }
+        )
+    }
+
+    DisposableEffect(speechCapture) {
+        onDispose { speechCapture.cancel() }
+    }
+
+    LaunchedEffect(pendingVoicePrefix) {
+        val prefix = pendingVoicePrefix
+        if (!prefix.isNullOrBlank()) {
+            delay(150)
+            speechCapture.start("দাম বলুন, যেমন: দুই হাজার টাকা")
+        }
+    }
+
+    val startVoiceCapture = {
+        pendingVoicePrefix = null
+        pendingVoicePrefixRef.value = null
+        if (speechCapture.isAvailable()) {
+            speechCapture.start("বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ৫ কেজি ৫০০ টাকা)")
+        } else {
+            launchFallbackRecognizer()
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startVoiceCapture()
+        } else {
+            Toast.makeText(context, "মাইক্রোফোনের অনুমতি প্রয়োজন", Toast.LENGTH_LONG).show()
+            viewModel.openManualAddDialog()
+        }
+    }
+
+    val launchVoiceInput = {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            startVoiceCapture()
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -171,7 +268,10 @@ fun ShoppingScreen(
                             modifier = Modifier.size(32.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "রেকর্ড করুন", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (isListening) "শুনছি..." else "রেকর্ড করুন",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
@@ -204,6 +304,18 @@ fun ShoppingScreen(
         }
     }
 
+    if (isListening) {
+        val prompt = if (pendingVoicePrefix.isNullOrBlank()) {
+            "বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ৫ কেজি ৫০০ টাকা)"
+        } else {
+            "দাম বলুন (যেমন: দুই হাজার টাকা)"
+        }
+        VoiceListeningDialog(
+            promptText = prompt,
+            onCancel = { speechCapture.cancel() }
+        )
+    }
+
     uiState.draftItem?.let { draft ->
         ConfirmSaveDialog(
             draftItem = draft,
@@ -218,6 +330,56 @@ fun ShoppingScreen(
             onDismiss = { viewModel.dismissManualAddDialog() }
         )
     }
+}
+
+@Composable
+fun VoiceListeningDialog(
+    promptText: String,
+    onCancel: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        icon = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(72.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = "Listening",
+                        modifier = Modifier.size(40.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = "শুনছি... (Listening)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Text(
+                text = promptText,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text("বাতিল (Cancel)")
+            }
+        }
+    )
 }
 
 @Composable

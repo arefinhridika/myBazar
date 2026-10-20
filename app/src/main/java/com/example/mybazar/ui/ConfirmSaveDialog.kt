@@ -31,7 +31,15 @@ fun ConfirmSaveDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("নতুন বাজার আইটেম যাচাই করুন") },
+        title = {
+            Text(
+                if (draftItem.taka > 0) {
+                    "নতুন বাজার আইটেম যাচাই করুন"
+                } else {
+                    "দাম লিখুন (Price required)"
+                }
+            )
+        },
         text = {
             Column {
                 if (draftItem.rawText.isNotBlank()) {
