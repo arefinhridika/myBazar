@@ -47,8 +47,18 @@ class ShoppingViewModel(
             return
         }
 
-        val parsed = recognizedTexts.map { BanglaPriceParser.parse(it) }
-        val bestSuccess = parsed.filterIsInstance<ParseResult.Success>().firstOrNull()
+        var bestSuccess: ParseResult.Success? = null
+
+        for (text in recognizedTexts) {
+            val parseResult = BanglaPriceParser.parse(text)
+            if (parseResult is ParseResult.Success) {
+                if (bestSuccess == null) {
+                    bestSuccess = parseResult
+                } else if (parseResult.taka > 0.0 && bestSuccess.taka == 0.0) {
+                    bestSuccess = parseResult
+                }
+            }
+        }
 
         if (bestSuccess != null) {
             _internalState.update {
@@ -58,23 +68,15 @@ class ShoppingViewModel(
                         name = bestSuccess.name,
                         taka = bestSuccess.taka
                     ),
-                    showManualAddDialog = false,
                     statusMessage = "শোনা গেছে: \"${bestSuccess.rawText}\""
                 )
             }
         } else {
             val firstText = recognizedTexts.firstOrNull() ?: ""
-            val failure = parsed.firstOrNull() as? ParseResult.Failure
-            val suggestedName = failure?.suggestedName?.ifBlank { firstText } ?: firstText
             _internalState.update {
                 it.copy(
-                    draftItem = DraftItem(
-                        rawText = firstText,
-                        name = suggestedName,
-                        taka = 0.0
-                    ),
-                    showManualAddDialog = false,
-                    statusMessage = "শোনা গেছে: \"$firstText\" (দাম উদ্ধার করা যায়নি, দাম লিখুন)"
+                    statusMessage = "শোনা গেছে: \"$firstText\" (দাম উদ্ধার করা যায়নি, হাতে লিখুন)",
+                    showManualAddDialog = true
                 )
             }
         }
