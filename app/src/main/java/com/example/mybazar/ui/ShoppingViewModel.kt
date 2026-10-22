@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.ShoppingRepository
 import com.example.mybazar.voice.BanglaPriceParser
+import com.example.mybazar.voice.ElevenLabsConfig
+import com.example.mybazar.voice.ElevenLabsScribeClient
+import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.ParseResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,6 +16,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.Locale
 
 class ShoppingViewModel(
     private val repository: ShoppingRepository
@@ -36,54 +41,86 @@ class ShoppingViewModel(
         initialValue = ShoppingUiState(isLoading = true)
     )
 
-    fun processVoiceResults(recognizedTexts: List<String>?) {
-        if (recognizedTexts.isNullOrEmpty()) {
+    fun openVoiceRecordDialog() {
+        _internalState.update { it.copy(showVoiceRecordDialog = true) }
+    }
+
+    fun dismissVoiceRecordDialog() {
+        _internalState.update { it.copy(showVoiceRecordDialog = false) }
+    }
+
+    fun processAudioFile(audioFile: File, onFallbackToGoogle: () -> Unit) {
+        dismissVoiceRecordDialog()
+        viewModelScope.launch {
+            if (ElevenLabsConfig.apiKey.isNotBlank() && ElevenLabsUserClient.isAvailable) {
+                val result = ElevenLabsScribeClient.transcribeAudioFile(audioFile)
+                if (result.isSuccess) {
+                    val transcribedText = result.getOrNull()
+                    if (!transcribedText.isNullOrBlank()) {
+                        val parsed = BanglaPriceParser.parse(transcribedText)
+                        if (parsed is ParseResult.Success) {
+                            _internalState.update {
+                                it.copy(
+                                    draftItem = DraftItem(
+                                        rawText = transcribedText,
+                                        name = parsed.name,
+                                        taka = parsed.taka
+                                    ),
+                                    statusMessage = "ElevenLabs Scribe: \"$transcribedText\""
+                                )
+                            }
+                            return@launch
+                        }
+                    }
+                } else {
+                    // Trip circuit breaker on runtime failure
+                    ElevenLabsUserClient.disableForSession()
+                }
+            }
+            onFallbackToGoogle()
+        }
+    }
+
+    fun handleGoogleSttResult(text: String?) {
+        if (text.isNullOrBlank()) {
             _internalState.update {
                 it.copy(
-                    statusMessage = "কোন কণ্ঠস্বর পাওয়া যায়নি (No voice recognized)",
+                    statusMessage = "ভয়েস শোনা যায়নি, অনুগ্রহ করে হাতে লিখুন",
                     showManualAddDialog = true
                 )
             }
             return
         }
 
-        var bestSuccess: ParseResult.Success? = null
-
-        for (text in recognizedTexts) {
-            val parseResult = BanglaPriceParser.parse(text)
-            if (parseResult is ParseResult.Success) {
-                if (bestSuccess == null) {
-                    bestSuccess = parseResult
-                } else if (parseResult.taka > 0.0 && bestSuccess.taka == 0.0) {
-                    bestSuccess = parseResult
-                }
-            }
-        }
-
-        if (bestSuccess != null) {
+        val parsed = BanglaPriceParser.parse(text)
+        if (parsed is ParseResult.Success) {
             _internalState.update {
                 it.copy(
                     draftItem = DraftItem(
-                        rawText = bestSuccess.rawText,
-                        name = bestSuccess.name,
-                        taka = bestSuccess.taka
+                        rawText = text,
+                        name = parsed.name,
+                        taka = parsed.taka
                     ),
-                    statusMessage = "শোনা গেছে: \"${bestSuccess.rawText}\""
+                    statusMessage = "Google STT: \"$text\""
                 )
             }
         } else {
-            val firstText = recognizedTexts.firstOrNull() ?: ""
             _internalState.update {
                 it.copy(
-                    statusMessage = "শোনা গেছে: \"$firstText\" (দাম উদ্ধার করা যায়নি, হাতে লিখুন)",
-                    showManualAddDialog = true
+                    draftItem = DraftItem(
+                        rawText = text,
+                        name = text,
+                        taka = 0.0
+                    ),
+                    statusMessage = "Google STT: \"$text\" (দাম লিখুন)"
                 )
             }
         }
     }
 
-    fun processVoiceResult(recognizedText: String?) {
-        processVoiceResults(if (recognizedText != null) listOf(recognizedText) else null)
+    fun processVoiceResults(recognizedTexts: List<String>?) {
+        val text = recognizedTexts?.firstOrNull()
+        handleGoogleSttResult(text)
     }
 
     fun confirmSave(name: String, taka: Double) {
@@ -95,7 +132,7 @@ class ShoppingViewModel(
                 it.copy(
                     draftItem = null,
                     showManualAddDialog = false,
-                    statusMessage = "\"${name.trim()}\" ৳${String.format("%.2f", taka)} যোগ করা হয়েছে"
+                    statusMessage = "\"${name.trim()}\" ৳${String.format(Locale.getDefault(), "%.2f", taka)} যোগ করা হয়েছে"
                 )
             }
         }

@@ -14,6 +14,7 @@ data class ShoppingUiState(
     val isLoading: Boolean = false,
     val draftItem: DraftItem? = null,
     val showManualAddDialog: Boolean = false,
+    val showVoiceRecordDialog: Boolean = false,
     val statusMessage: String? = null,
     val lastDeletedItem: ShoppingItem? = null
 )

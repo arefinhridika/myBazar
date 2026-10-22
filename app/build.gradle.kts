@@ -57,6 +57,9 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
 
+    // Network
+    implementation(libs.okhttp)
+
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 

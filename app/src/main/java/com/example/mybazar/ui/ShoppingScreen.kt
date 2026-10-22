@@ -1,8 +1,10 @@
 package com.example.mybazar.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,8 +57,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mybazar.data.ShoppingItem
+import com.example.mybazar.voice.AudioRecorder
+import com.example.mybazar.voice.ElevenLabsUserClient
+import com.example.mybazar.voice.NetworkUtils
+import java.text.DecimalFormat
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,7 +78,7 @@ fun ShoppingScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val speechLauncher = rememberLauncherForActivityResult(
+    val googleVoiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -79,7 +87,7 @@ fun ShoppingScreen(
         }
     }
 
-    val launchVoiceInput = {
+    val launchGoogleVoiceFallback = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
@@ -89,14 +97,44 @@ fun ShoppingScreen(
             putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ৫ কেজি ৫০০ টাকা)")
         }
         try {
-            speechLauncher.launch(intent)
+            googleVoiceLauncher.launch(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(
-                context,
-                "ভয়েস সার্চ অ্যাপ পাওয়া যায়নি। হাতে যোগ করুন।",
-                Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(context, "গুগল ভয়েস সার্ভিস পাওয়া যায়নি", Toast.LENGTH_LONG).show()
             viewModel.openManualAddDialog()
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            val canUseElevenLabs = NetworkUtils.isNetworkAvailable(context) && ElevenLabsUserClient.isAvailable
+            if (canUseElevenLabs) {
+                viewModel.openVoiceRecordDialog()
+            } else {
+                launchGoogleVoiceFallback()
+            }
+        } else {
+            Toast.makeText(context, "মাইক্রোফোন পারমিশন প্রয়োজন", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val startVoiceInput = {
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val canUseElevenLabs = NetworkUtils.isNetworkAvailable(context) && ElevenLabsUserClient.isAvailable
+
+        if (hasPermission) {
+            if (canUseElevenLabs) {
+                viewModel.openVoiceRecordDialog()
+            } else {
+                launchGoogleVoiceFallback()
+            }
+        } else {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -153,7 +191,7 @@ fun ShoppingScreen(
                 }
 
                 LargeFloatingActionButton(
-                    onClick = launchVoiceInput,
+                    onClick = startVoiceInput,
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
@@ -201,6 +239,20 @@ fun ShoppingScreen(
                 }
             }
         }
+    }
+
+    if (uiState.showVoiceRecordDialog) {
+        VoiceRecordDialog(
+            onStopRecording = { audioFile ->
+                viewModel.processAudioFile(audioFile) {
+                    launchGoogleVoiceFallback()
+                }
+            },
+            onDismiss = {
+                AudioRecorder.clearAudioCache(context)
+                viewModel.dismissVoiceRecordDialog()
+            }
+        )
     }
 
     uiState.draftItem?.let { draft ->
@@ -252,8 +304,8 @@ fun HeaderTotalCard(totalTaka: Double, itemCount: Int) {
             }
 
             Text(
-                text = "৳ ${String.format(Locale.getDefault(), "%.2f", totalTaka)}",
-                fontSize = 26.sp,
+                text = formatCurrency(totalTaka),
+                fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -309,7 +361,7 @@ fun ShoppingItemCard(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "৳ ${String.format(Locale.getDefault(), "%.2f", item.taka)}",
+                        text = formatCurrency(item.taka),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -364,4 +416,10 @@ fun EmptyStateView() {
             )
         }
     }
+}
+
+private fun formatCurrency(taka: Double): String {
+    val formatter = NumberFormat.getNumberInstance(Locale.US) as DecimalFormat
+    formatter.applyPattern("#,##0.00")
+    return "৳ " + formatter.format(taka)
 }

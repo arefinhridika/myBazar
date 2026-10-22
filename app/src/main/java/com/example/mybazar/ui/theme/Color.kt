@@ -8,6 +8,3 @@ val GreenTertiary = Color(0xFF81C784)
 
 val GreenDarkPrimary = Color(0xFF81C784)
 val GreenDarkSecondary = Color(0xFFA5D6A7)
-
-val SurfaceLight = Color(0xFFF1F8E9)
-val CardBackground = Color(0xFFFFFFFF)

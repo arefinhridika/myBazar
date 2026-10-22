@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 
 @Composable
 fun ConfirmSaveDialog(
@@ -26,7 +27,7 @@ fun ConfirmSaveDialog(
 ) {
     var name by remember(draftItem) { mutableStateOf(draftItem.name) }
     var takaText by remember(draftItem) {
-        mutableStateOf(if (draftItem.taka > 0) draftItem.taka.toString() else "")
+        mutableStateOf(formatPlainTaka(draftItem.taka))
     }
 
     AlertDialog(
@@ -89,4 +90,13 @@ fun ConfirmSaveDialog(
             }
         }
     )
+}
+
+private fun formatPlainTaka(taka: Double): String {
+    if (taka <= 0) return ""
+    return if (taka % 1.0 == 0.0) {
+        String.format(Locale.US, "%.0f", taka)
+    } else {
+        String.format(Locale.US, "%.2f", taka)
+    }
 }
