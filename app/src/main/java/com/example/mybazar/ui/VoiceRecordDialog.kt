@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,11 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.example.mybazar.voice.PcmAudioRecordEngine
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.example.mybazar.voice.RecorderResult
+import com.example.mybazar.voice.RecorderState
+import com.example.mybazar.voice.VoiceRecorderSession
+import kotlinx.coroutines.flow.collectLatest
 import java.io.File
 
 @Composable
@@ -56,34 +56,45 @@ fun VoiceRecordDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val pcmEngine = remember { PcmAudioRecordEngine(context) }
+    val recorderSession = remember { VoiceRecorderSession(context) }
     var liveRms by remember { mutableFloatStateOf(0f) }
+    var isSpeech by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        // Sample RMS every 50ms for live waveform visualizer
-        val samplerJob = launch(Dispatchers.Default) {
-            while (true) {
-                liveRms = pcmEngine.currentNormalizedRms
-                delay(50)
+        recorderSession.start()
+
+        recorderSession.levelFlow.collect { level ->
+            liveRms = level
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        recorderSession.isSpeechFlow.collect { speech ->
+            isSpeech = speech
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        recorderSession.resultFlow.collectLatest { result ->
+            when (result) {
+                is RecorderResult.Speech -> {
+                    onStopRecording(result.wavFile)
+                }
+                is RecorderResult.NoSpeech,
+                is RecorderResult.TooShort -> {
+                    onDismiss()
+                }
+                is RecorderResult.Error -> {
+                    onDismiss()
+                }
+                null -> {}
             }
-        }
-
-        val resultFile = withContext(Dispatchers.IO) {
-            pcmEngine.recordSpeechUntilSilence()
-        }
-        samplerJob.cancel()
-
-        if (resultFile != null && resultFile.exists() && resultFile.length() > 44L) {
-            onStopRecording(resultFile)
-        } else {
-            // Noise-only or no speech detected -> dismiss with ZERO STT requests
-            onDismiss()
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            pcmEngine.stop()
+            recorderSession.stop()
         }
     }
 
@@ -117,7 +128,7 @@ fun VoiceRecordDialog(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = if (liveRms >= 0.15f) "শুনছি... (Listening)" else "বলুন... (Speak)",
+                    text = if (isSpeech) "শুনছি... (Listening)" else "বলুন... (Speak)",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -167,7 +178,7 @@ fun VoiceRecordDialog(
                 ) {
                     val factors = listOf(0.6f, 1.0f, 1.4f, 1.0f, 0.6f)
                     factors.forEach { factor ->
-                        val activeAmp = if (liveRms >= 0.12f) liveRms else 0f
+                        val activeAmp = if (isSpeech) liveRms else 0f
                         val dynamicHeight = (4f + activeAmp * factor * 44f).coerceIn(4f, 48f)
                         Surface(
                             shape = RoundedCornerShape(4.dp),
@@ -192,7 +203,7 @@ fun VoiceRecordDialog(
 
                 TextButton(
                     onClick = {
-                        pcmEngine.stop()
+                        recorderSession.stop()
                         onDismiss()
                     }
                 ) {

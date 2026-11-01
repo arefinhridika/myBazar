@@ -17,6 +17,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+/**
+ * @deprecated Replaced by VoiceRecorderSession with Silero VAD for more reliable speech detection.
+ * This class uses energy-based VAD which is less reliable on noisy environments.
+ */
+@Deprecated("Replaced by VoiceRecorderSession with Silero VAD")
 class PcmAudioRecordEngine(private val context: Context) {
 
     companion object {

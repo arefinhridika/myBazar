@@ -244,12 +244,16 @@ fun ShoppingScreen(
     if (uiState.showVoiceRecordDialog) {
         VoiceRecordDialog(
             onStopRecording = { audioFile ->
+                // Dismiss the recorder dialog first, then process
+                viewModel.dismissVoiceRecordDialog()
                 viewModel.processAudioFile(audioFile) {
                     launchGoogleVoiceFallback()
                 }
             },
             onDismiss = {
-                AudioRecorder.clearAudioCache(context)
+                // Called on cancel / NoSpeech / TooShort / Error
+                @Suppress("DEPRECATION")
+                AudioRecorder.clearWavCache(context)
                 viewModel.dismissVoiceRecordDialog()
             }
         )

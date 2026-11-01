@@ -6,6 +6,11 @@ import android.os.Build
 import java.io.File
 import kotlin.math.log10
 
+/**
+ * @deprecated MediaRecorder-based recording replaced by VoiceRecorderSession with Silero VAD.
+ * Cache clearing methods are still used by ShoppingScreen.
+ */
+@Deprecated("Replaced by VoiceRecorderSession with Silero VAD")
 class AudioRecorder(private val context: Context) {
 
     companion object {
@@ -17,11 +22,21 @@ class AudioRecorder(private val context: Context) {
                 }
             } catch (_: Exception) {}
         }
+
+        fun clearWavCache(context: Context) {
+            try {
+                val cacheDir = context.cacheDir
+                cacheDir.listFiles { _, name -> name.startsWith("recording_") && name.endsWith(".wav") }?.forEach {
+                    it.delete()
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private var mediaRecorder: MediaRecorder? = null
     private var outputFile: File? = null
 
+    @Deprecated("Replaced by VoiceRecorderSession")
     fun startRecording(): File? {
         stopRecording()
         try {
@@ -71,6 +86,7 @@ class AudioRecorder(private val context: Context) {
         return ((db + 50.0) / 50.0).coerceIn(0.0, 1.0).toFloat()
     }
 
+    @Deprecated("Replaced by VoiceRecorderSession")
     fun stopRecording(): File? {
         return try {
             mediaRecorder?.apply {

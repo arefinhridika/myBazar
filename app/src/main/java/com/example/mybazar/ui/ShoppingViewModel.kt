@@ -52,32 +52,37 @@ class ShoppingViewModel(
     fun processAudioFile(audioFile: File, onFallbackToGoogle: () -> Unit) {
         dismissVoiceRecordDialog()
         viewModelScope.launch {
-            if (ElevenLabsConfig.apiKey.isNotBlank() && ElevenLabsUserClient.isAvailable) {
-                val result = ElevenLabsScribeClient.transcribeAudioFile(audioFile)
-                if (result.isSuccess) {
-                    val transcribedText = result.getOrNull()
-                    if (!transcribedText.isNullOrBlank()) {
-                        val parsed = BanglaPriceParser.parse(transcribedText)
-                        if (parsed is ParseResult.Success) {
-                            _internalState.update {
-                                it.copy(
-                                    draftItem = DraftItem(
-                                        rawText = transcribedText,
-                                        name = parsed.name,
-                                        taka = parsed.taka
-                                    ),
-                                    statusMessage = "ElevenLabs Scribe: \"$transcribedText\""
-                                )
+            try {
+                if (ElevenLabsConfig.apiKey.isNotBlank() && ElevenLabsUserClient.isAvailable) {
+                    val result = ElevenLabsScribeClient.transcribeAudioFile(audioFile)
+                    if (result.isSuccess) {
+                        val transcribedText = result.getOrNull()
+                        if (!transcribedText.isNullOrBlank()) {
+                            val parsed = BanglaPriceParser.parse(transcribedText)
+                            if (parsed is ParseResult.Success) {
+                                _internalState.update {
+                                    it.copy(
+                                        draftItem = DraftItem(
+                                            rawText = transcribedText,
+                                            name = parsed.name,
+                                            taka = parsed.taka
+                                        ),
+                                        statusMessage = "ElevenLabs Scribe: \"$transcribedText\""
+                                    )
+                                }
+                                audioFile.delete()
+                                return@launch
                             }
-                            return@launch
                         }
+                    } else {
+                        // Trip circuit breaker on runtime failure
+                        ElevenLabsUserClient.disableForSession()
                     }
-                } else {
-                    // Trip circuit breaker on runtime failure
-                    ElevenLabsUserClient.disableForSession()
                 }
+                onFallbackToGoogle()
+            } finally {
+                audioFile.delete()
             }
-            onFallbackToGoogle()
         }
     }
 

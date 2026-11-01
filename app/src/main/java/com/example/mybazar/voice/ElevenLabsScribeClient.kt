@@ -31,7 +31,7 @@ object ElevenLabsScribeClient {
         }
 
         try {
-            val fileBody = audioFile.asRequestBody("audio/m4a".toMediaTypeOrNull())
+            val fileBody = audioFile.asRequestBody("audio/wav".toMediaTypeOrNull())
 
             val requestBody = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
