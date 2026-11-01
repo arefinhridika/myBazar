@@ -7,9 +7,16 @@ import kotlinx.coroutines.withContext
 
 interface ShoppingRepository {
     val allItems: Flow<List<ShoppingItem>>
-    val totalTaka: Flow<Double?>
+    val totalIncomePaise: Flow<Long>
+    val totalExpensePaise: Flow<Long>
 
-    suspend fun addItem(name: String, taka: Double, timestamp: Long = System.currentTimeMillis()): Long
+    suspend fun addItem(
+        name: String,
+        amountPaise: Long,
+        type: TransactionType,
+        timestamp: Long = System.currentTimeMillis()
+    ): Long
+
     suspend fun restoreItem(item: ShoppingItem): Long
     suspend fun deleteItem(item: ShoppingItem)
     suspend fun deleteItemById(id: Long)
@@ -22,11 +29,12 @@ class ShoppingRepositoryImpl(
 ) : ShoppingRepository {
 
     override val allItems: Flow<List<ShoppingItem>> = dao.getAllItems()
-    override val totalTaka: Flow<Double?> = dao.getTotalTaka()
+    override val totalIncomePaise: Flow<Long> = dao.getTotalIncomePaise()
+    override val totalExpensePaise: Flow<Long> = dao.getTotalExpensePaise()
 
-    override suspend fun addItem(name: String, taka: Double, timestamp: Long): Long {
+    override suspend fun addItem(name: String, amountPaise: Long, type: TransactionType, timestamp: Long): Long {
         return withContext(ioDispatcher) {
-            val item = ShoppingItem(name = name, taka = taka, timestamp = timestamp)
+            val item = ShoppingItem(name = name, amountPaise = amountPaise, type = type, timestamp = timestamp)
             dao.insertItem(item)
         }
     }

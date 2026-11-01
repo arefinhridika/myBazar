@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ShoppingItem::class], version = 1, exportSchema = false)
+@Database(entities = [ShoppingItem::class], version = 2, exportSchema = true)
 abstract class ShoppingDatabase : RoomDatabase() {
 
     abstract fun shoppingDao(): ShoppingDao
@@ -14,13 +16,31 @@ abstract class ShoppingDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: ShoppingDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE shopping_items_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    name TEXT NOT NULL,
+                    amountPaise INTEGER NOT NULL,
+                    type TEXT NOT NULL,
+                    timestamp INTEGER NOT NULL)""")
+                db.execSQL("""INSERT INTO shopping_items_new (id, name, amountPaise, type, timestamp)
+                    SELECT id, name, CAST(ROUND(taka * 100) AS INTEGER), 'EXPENSE', timestamp
+                    FROM shopping_items""")
+                db.execSQL("DROP TABLE shopping_items")
+                db.execSQL("ALTER TABLE shopping_items_new RENAME TO shopping_items")
+            }
+        }
+
         fun getDatabase(context: Context): ShoppingDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     ShoppingDatabase::class.java,
                     "my_bazar_database"
-                ).build()
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
                 INSTANCE = instance
                 instance
             }

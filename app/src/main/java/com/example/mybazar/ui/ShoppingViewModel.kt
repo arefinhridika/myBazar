@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.ShoppingRepository
+import com.example.mybazar.data.TransactionType
+import com.example.mybazar.util.MoneyUtils
 import com.example.mybazar.voice.BanglaPriceParser
 import com.example.mybazar.voice.ElevenLabsConfig
 import com.example.mybazar.voice.ElevenLabsScribeClient
@@ -17,7 +19,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Locale
 
 class ShoppingViewModel(
     private val repository: ShoppingRepository
@@ -27,12 +28,14 @@ class ShoppingViewModel(
 
     val uiState: StateFlow<ShoppingUiState> = combine(
         repository.allItems,
-        repository.totalTaka,
+        repository.totalIncomePaise,
+        repository.totalExpensePaise,
         _internalState
-    ) { items, total, internal ->
+    ) { items, totalIncome, totalExpense, internal ->
         internal.copy(
             items = items,
-            totalTaka = total ?: 0.0,
+            totalIncomePaise = totalIncome,
+            totalExpensePaise = totalExpense,
             isLoading = false
         )
     }.stateIn(
@@ -52,37 +55,33 @@ class ShoppingViewModel(
     fun processAudioFile(audioFile: File, onFallbackToGoogle: () -> Unit) {
         dismissVoiceRecordDialog()
         viewModelScope.launch {
-            try {
-                if (ElevenLabsConfig.apiKey.isNotBlank() && ElevenLabsUserClient.isAvailable) {
-                    val result = ElevenLabsScribeClient.transcribeAudioFile(audioFile)
-                    if (result.isSuccess) {
-                        val transcribedText = result.getOrNull()
-                        if (!transcribedText.isNullOrBlank()) {
-                            val parsed = BanglaPriceParser.parse(transcribedText)
-                            if (parsed is ParseResult.Success) {
-                                _internalState.update {
-                                    it.copy(
-                                        draftItem = DraftItem(
-                                            rawText = transcribedText,
-                                            name = parsed.name,
-                                            taka = parsed.taka
-                                        ),
-                                        statusMessage = "ElevenLabs Scribe: \"$transcribedText\""
-                                    )
-                                }
-                                audioFile.delete()
-                                return@launch
+            if (ElevenLabsConfig.apiKey.isNotBlank() && ElevenLabsUserClient.isAvailable) {
+                val result = ElevenLabsScribeClient.transcribeAudioFile(audioFile)
+                if (result.isSuccess) {
+                    val transcribedText = result.getOrNull()
+                    if (!transcribedText.isNullOrBlank()) {
+                        val parsed = BanglaPriceParser.parse(transcribedText)
+                        if (parsed is ParseResult.Success) {
+                            val amountPaise = MoneyUtils.doubleTakaToPaise(parsed.taka)
+                            _internalState.update {
+                                it.copy(
+                                    draftItem = DraftItem(
+                                        rawText = transcribedText,
+                                        name = parsed.name,
+                                        amountPaise = amountPaise,
+                                        type = TransactionType.EXPENSE
+                                    ),
+                                    statusMessage = "ElevenLabs Scribe: \"$transcribedText\""
+                                )
                             }
+                            return@launch
                         }
-                    } else {
-                        // Trip circuit breaker on runtime failure
-                        ElevenLabsUserClient.disableForSession()
                     }
+                } else {
+                    ElevenLabsUserClient.disableForSession()
                 }
-                onFallbackToGoogle()
-            } finally {
-                audioFile.delete()
             }
+            onFallbackToGoogle()
         }
     }
 
@@ -99,12 +98,14 @@ class ShoppingViewModel(
 
         val parsed = BanglaPriceParser.parse(text)
         if (parsed is ParseResult.Success) {
+            val amountPaise = MoneyUtils.doubleTakaToPaise(parsed.taka)
             _internalState.update {
                 it.copy(
                     draftItem = DraftItem(
                         rawText = text,
                         name = parsed.name,
-                        taka = parsed.taka
+                        amountPaise = amountPaise,
+                        type = TransactionType.EXPENSE
                     ),
                     statusMessage = "Google STT: \"$text\""
                 )
@@ -115,7 +116,8 @@ class ShoppingViewModel(
                     draftItem = DraftItem(
                         rawText = text,
                         name = text,
-                        taka = 0.0
+                        amountPaise = 0L,
+                        type = TransactionType.EXPENSE
                     ),
                     statusMessage = "Google STT: \"$text\" (দাম লিখুন)"
                 )
@@ -128,16 +130,18 @@ class ShoppingViewModel(
         handleGoogleSttResult(text)
     }
 
-    fun confirmSave(name: String, taka: Double) {
-        if (name.isBlank() || taka <= 0) return
+    fun confirmSave(name: String, amountPaise: Long, type: TransactionType) {
+        if (name.isBlank() || amountPaise <= 0L) return
 
         viewModelScope.launch {
-            repository.addItem(name = name.trim(), taka = taka)
+            repository.addItem(name = name.trim(), amountPaise = amountPaise, type = type)
+            val takaString = MoneyUtils.formatPaiseToCurrency(amountPaise)
+            val label = if (type == TransactionType.INCOME) "জমা" else "খরচ"
             _internalState.update {
                 it.copy(
                     draftItem = null,
                     showManualAddDialog = false,
-                    statusMessage = "\"${name.trim()}\" ৳${String.format(Locale.getDefault(), "%.2f", taka)} যোগ করা হয়েছে"
+                    statusMessage = "\"${name.trim()}\" $takaString ($label) যোগ করা হয়েছে"
                 )
             }
         }

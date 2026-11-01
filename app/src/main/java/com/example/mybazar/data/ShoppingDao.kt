@@ -13,8 +13,11 @@ interface ShoppingDao {
     @Query("SELECT * FROM shopping_items ORDER BY timestamp DESC")
     fun getAllItems(): Flow<List<ShoppingItem>>
 
-    @Query("SELECT SUM(taka) FROM shopping_items")
-    fun getTotalTaka(): Flow<Double?>
+    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM shopping_items WHERE type = 'INCOME'")
+    fun getTotalIncomePaise(): Flow<Long>
+
+    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM shopping_items WHERE type = 'EXPENSE'")
+    fun getTotalExpensePaise(): Flow<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: ShoppingItem): Long

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mybazar.data.ShoppingItem
+import com.example.mybazar.data.TransactionType
 import com.example.mybazar.voice.AudioRecorder
 import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.NetworkUtils
@@ -220,7 +221,12 @@ fun ShoppingScreen(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            HeaderTotalCard(totalTaka = uiState.totalTaka, itemCount = uiState.items.size)
+            HeaderTotalCard(
+                totalIncomeTaka = uiState.totalIncomeTaka,
+                totalExpenseTaka = uiState.totalExpenseTaka,
+                netBalanceTaka = uiState.netBalanceTaka,
+                itemCount = uiState.items.size
+            )
 
             if (uiState.items.isEmpty()) {
                 EmptyStateView()
@@ -262,21 +268,26 @@ fun ShoppingScreen(
     uiState.draftItem?.let { draft ->
         ConfirmSaveDialog(
             draftItem = draft,
-            onConfirm = { name, taka -> viewModel.confirmSave(name, taka) },
+            onConfirm = { name, taka, type -> viewModel.confirmSave(name, taka, type) },
             onDismiss = { viewModel.dismissDraftDialog() }
         )
     }
 
     if (uiState.showManualAddDialog) {
         ManualAddDialog(
-            onConfirm = { name, taka -> viewModel.confirmSave(name, taka) },
+            onConfirm = { name, taka, type -> viewModel.confirmSave(name, taka, type) },
             onDismiss = { viewModel.dismissManualAddDialog() }
         )
     }
 }
 
 @Composable
-fun HeaderTotalCard(totalTaka: Double, itemCount: Int) {
+fun HeaderTotalCard(
+    totalIncomeTaka: Double,
+    totalExpenseTaka: Double,
+    netBalanceTaka: Double,
+    itemCount: Int
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -287,32 +298,75 @@ fun HeaderTotalCard(totalTaka: Double, itemCount: Int) {
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(20.dp)
         ) {
-            Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "মোট হিসাব",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "$itemCount টি আইটেম",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    )
+                }
+
                 Text(
-                    text = "মোট খরচ (Total Cost)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text = "$itemCount টি আইটেম",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    text = formatCurrencyWithSign(netBalanceTaka),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (netBalanceTaka >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
             }
 
-            Text(
-                text = formatCurrency(totalTaka),
-                fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Secondary row: মোট জমা and মোট খরচ
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // মোট জমা
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "মোট জমা: ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                    Text(
+                        text = "+ " + formatCurrency(totalIncomeTaka),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                // মোট খরচ
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "মোট খরচ: ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                    Text(
+                        text = "- " + formatCurrency(totalExpenseTaka),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
         }
     }
 }
@@ -328,6 +382,10 @@ fun ShoppingItemCard(
     val dateString = remember(item.timestamp) {
         dateFormat.format(Date(item.timestamp))
     }
+
+    val isIncome = item.type == TransactionType.INCOME
+    val sign = if (isIncome) "+ " else "- "
+    val amountText = sign + formatCurrency(item.taka)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -345,12 +403,26 @@ fun ShoppingItemCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = item.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = if (isIncome) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Text(
+                            text = if (isIncome) "জমা" else "খরচ",
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isIncome) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = dateString,
@@ -365,10 +437,10 @@ fun ShoppingItemCard(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = formatCurrency(item.taka),
+                        text = amountText,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
 
@@ -426,4 +498,9 @@ private fun formatCurrency(taka: Double): String {
     val formatter = NumberFormat.getNumberInstance(Locale.US) as DecimalFormat
     formatter.applyPattern("#,##0.00")
     return "৳ " + formatter.format(taka)
+}
+
+private fun formatCurrencyWithSign(taka: Double): String {
+    val sign = if (taka >= 0) "+ " else "- "
+    return sign + formatCurrency(kotlin.math.abs(taka))
 }
