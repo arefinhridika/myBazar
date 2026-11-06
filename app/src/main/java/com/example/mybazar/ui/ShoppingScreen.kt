@@ -29,10 +29,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -172,6 +176,32 @@ fun ShoppingScreen(
                         )
                     }
                 },
+                actions = {
+                    Box {
+                        IconButton(onClick = { viewModel.openMoreMenu() }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = uiState.showMoreMenu,
+                            onDismissRequest = { viewModel.closeMoreMenu() }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("থিম পরিবর্তন") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Palette,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = { viewModel.openThemeDialog() }
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
@@ -277,6 +307,14 @@ fun ShoppingScreen(
         ManualAddDialog(
             onConfirm = { name, taka, type -> viewModel.confirmSave(name, taka, type) },
             onDismiss = { viewModel.dismissManualAddDialog() }
+        )
+    }
+
+    if (uiState.showThemeDialog) {
+        ThemeSelectionDialog(
+            currentTheme = uiState.appTheme,
+            onThemeSelected = { theme -> viewModel.setAppTheme(theme) },
+            onDismiss = { viewModel.closeThemeDialog() }
         )
     }
 }

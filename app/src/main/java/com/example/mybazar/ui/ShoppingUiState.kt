@@ -1,5 +1,6 @@
 package com.example.mybazar.ui
 
+import com.example.mybazar.data.AppTheme
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.TransactionType
 
@@ -20,6 +21,9 @@ data class ShoppingUiState(
     val draftItem: DraftItem? = null,
     val showManualAddDialog: Boolean = false,
     val showVoiceRecordDialog: Boolean = false,
+    val showThemeDialog: Boolean = false,
+    val showMoreMenu: Boolean = false,
+    val appTheme: AppTheme = AppTheme.SYSTEM,
     val statusMessage: String? = null,
     val lastDeletedItem: ShoppingItem? = null
 ) {

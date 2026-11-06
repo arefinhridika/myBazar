@@ -2,8 +2,10 @@ package com.example.mybazar.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mybazar.data.AppTheme
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.ShoppingRepository
+import com.example.mybazar.data.ThemePreferences
 import com.example.mybazar.data.TransactionType
 import com.example.mybazar.util.MoneyUtils
 import com.example.mybazar.voice.BanglaPriceParser
@@ -21,7 +23,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class ShoppingViewModel(
-    private val repository: ShoppingRepository
+    private val repository: ShoppingRepository,
+    private val themePreferences: ThemePreferences
 ) : ViewModel() {
 
     private val _internalState = MutableStateFlow(ShoppingUiState())
@@ -30,12 +33,14 @@ class ShoppingViewModel(
         repository.allItems,
         repository.totalIncomePaise,
         repository.totalExpensePaise,
+        themePreferences.themeFlow,
         _internalState
-    ) { items, totalIncome, totalExpense, internal ->
+    ) { items, totalIncome, totalExpense, currentTheme, internal ->
         internal.copy(
             items = items,
             totalIncomePaise = totalIncome,
             totalExpensePaise = totalExpense,
+            appTheme = currentTheme,
             isLoading = false
         )
     }.stateIn(
@@ -43,6 +48,27 @@ class ShoppingViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = ShoppingUiState(isLoading = true)
     )
+
+    fun openMoreMenu() {
+        _internalState.update { it.copy(showMoreMenu = true) }
+    }
+
+    fun closeMoreMenu() {
+        _internalState.update { it.copy(showMoreMenu = false) }
+    }
+
+    fun openThemeDialog() {
+        _internalState.update { it.copy(showMoreMenu = false, showThemeDialog = true) }
+    }
+
+    fun closeThemeDialog() {
+        _internalState.update { it.copy(showThemeDialog = false) }
+    }
+
+    fun setAppTheme(theme: AppTheme) {
+        themePreferences.setTheme(theme)
+        closeThemeDialog()
+    }
 
     fun openVoiceRecordDialog() {
         _internalState.update { it.copy(showVoiceRecordDialog = true) }
