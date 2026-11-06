@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mybazar.data.AppTheme
 import com.example.mybazar.ui.ShoppingScreen
 import com.example.mybazar.ui.ShoppingViewModel
 import com.example.mybazar.ui.ShoppingViewModelFactory
@@ -22,8 +23,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            MyBazarTheme(appTheme = uiState.appTheme) {
+            // Collect only appTheme here — avoids a full uiState re-collection while
+            // ShoppingScreen already subscribes to the complete uiState independently.
+            val appTheme by viewModel.appThemeFlow.collectAsStateWithLifecycle(AppTheme.SYSTEM)
+            MyBazarTheme(appTheme = appTheme) {
                 ShoppingScreen(viewModel = viewModel)
             }
         }

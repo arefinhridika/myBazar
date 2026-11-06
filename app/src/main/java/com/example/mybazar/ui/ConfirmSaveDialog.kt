@@ -35,7 +35,7 @@ fun ConfirmSaveDialog(
         mutableStateOf(MoneyUtils.formatPaiseToTakaPlain(draftItem.amountPaise))
     }
 
-    val parsedPaise = MoneyUtils.parseTakaToPaise(takaText)
+    val parsedPaise = remember(takaText) { MoneyUtils.parseTakaToPaise(takaText) }
     val isFormValid = name.isNotBlank() && parsedPaise > 0L
 
     AlertDialog(
@@ -106,11 +106,7 @@ fun ConfirmSaveDialog(
         confirmButton = {
             TextButton(
                 enabled = isFormValid,
-                onClick = {
-                    if (isFormValid) {
-                        onConfirm(name, parsedPaise, selectedType)
-                    }
-                }
+                onClick = { onConfirm(name, parsedPaise, selectedType) }
             ) {
                 Text("সংরক্ষণ করুন (Save)")
             }

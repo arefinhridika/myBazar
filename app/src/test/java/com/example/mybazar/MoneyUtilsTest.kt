@@ -23,9 +23,36 @@ class MoneyUtilsTest {
     }
 
     @Test
-    fun formatPaiseToCurrency_formatsWithCommas() {
-        assertEquals("৳ 1.15", MoneyUtils.formatPaiseToCurrency(115L))
-        assertEquals("৳ 29,900,000.00", MoneyUtils.formatPaiseToCurrency(2990000000L))
-        assertEquals("৳ 120.50", MoneyUtils.formatPaiseToCurrency(12050L))
+    fun formatAmount_formatsWithBanglaDigitsByDefault() {
+        MoneyUtils.USE_BANGLA_DIGITS = true
+        assertEquals("৳ ১.১৫", MoneyUtils.formatAmount(115L))
+        assertEquals("৳ ২,৯৯,০০,০০০", MoneyUtils.formatAmount(2990000000L))
+        assertEquals("৳ ১২০.৫০", MoneyUtils.formatAmount(12050L))
+    }
+
+    @Test
+    fun formatAmount_formatsWithEnglishDigitsWhenFlagDisabled() {
+        MoneyUtils.USE_BANGLA_DIGITS = false
+        assertEquals("৳ 1.15", MoneyUtils.formatAmount(115L))
+        assertEquals("৳ 2,99,00,000", MoneyUtils.formatAmount(2990000000L))
+        assertEquals("৳ 120.50", MoneyUtils.formatAmount(12050L))
+        MoneyUtils.USE_BANGLA_DIGITS = true
+    }
+
+    @Test
+    fun formatAmountParts_hidesZeroDecimalsWhenRequested() {
+        MoneyUtils.USE_BANGLA_DIGITS = true
+        val (intPart1, decPart1) = MoneyUtils.formatAmountParts(12000L, hideZeroDecimals = true)
+        assertEquals("৳ ১২০", intPart1)
+        assertEquals("", decPart1)
+
+        val (intPart2, decPart2) = MoneyUtils.formatAmountParts(12050L, hideZeroDecimals = true)
+        assertEquals("৳ ১২০", intPart2)
+        assertEquals(".৫০", decPart2)
+    }
+
+    @Test
+    fun formatDateHeader_returnsTodayForCurrentTime() {
+        assertEquals("আজ", MoneyUtils.formatDateHeader(System.currentTimeMillis()))
     }
 }

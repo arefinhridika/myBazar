@@ -9,7 +9,9 @@ import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,64 +26,80 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.TransactionType
+import com.example.mybazar.ui.theme.LocalFinanceColors
+import com.example.mybazar.util.MoneyUtils
+import com.example.mybazar.util.YearMonth
 import com.example.mybazar.voice.AudioRecorder
 import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.NetworkUtils
-import java.text.DecimalFormat
-import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ShoppingScreen(
     viewModel: ShoppingViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     val googleVoiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -159,20 +177,21 @@ fun ShoppingScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.ShoppingBag,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            contentDescription = "আমার বাজার লোগো",
+                            tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "আমার বাজার (My Bazar)",
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 },
@@ -181,8 +200,8 @@ fun ShoppingScreen(
                         IconButton(onClick = { viewModel.openMoreMenu() }) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More options",
-                                tint = MaterialTheme.colorScheme.onPrimary
+                                contentDescription = "আরো অপশন (More options)",
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         DropdownMenu(
@@ -203,8 +222,10 @@ fun ShoppingScreen(
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                scrollBehavior = scrollBehavior
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -213,35 +234,41 @@ fun ShoppingScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FloatingActionButton(
-                    onClick = { viewModel.openManualAddDialog() },
+                SmallFloatingActionButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.openManualAddDialog()
+                    },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                 ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Manual Add")
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "হাতে যোগ করুন (Manual Add)"
+                    )
                 }
 
-                LargeFloatingActionButton(
-                    onClick = startVoiceInput,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        startVoiceInput()
+                    },
+                    icon = {
                         Icon(
                             imageVector = Icons.Default.Mic,
-                            contentDescription = "Voice Record",
-                            modifier = Modifier.size(32.dp)
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    },
+                    text = {
                         Text(
                             text = "রেকর্ড করুন",
                             fontWeight = FontWeight.Bold
                         )
-                    }
-                }
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             }
         }
     ) { innerPadding ->
@@ -251,26 +278,134 @@ fun ShoppingScreen(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            HeaderTotalCard(
-                totalIncomeTaka = uiState.totalIncomeTaka,
-                totalExpenseTaka = uiState.totalExpenseTaka,
-                netBalanceTaka = uiState.netBalanceTaka,
-                itemCount = uiState.items.size
-            )
+            val filteredItems = remember(uiState.items, uiState.selectedFilter) {
+                uiState.filteredItems
+            }
+            val groupedItems = remember(filteredItems) {
+                groupItemsByDateHeader(filteredItems)
+            }
 
-            if (uiState.items.isEmpty()) {
-                EmptyStateView()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(items = uiState.items, key = { it.id }) { item ->
-                        ShoppingItemCard(
-                            item = item,
-                            onDelete = { viewModel.deleteItem(item) }
-                        )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 160.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(key = "header_total_card") {
+                    HeaderTotalCard(
+                        totalIncomePaise = uiState.totalIncomePaise,
+                        totalExpensePaise = uiState.totalExpensePaise,
+                        netBalancePaise = uiState.netBalancePaise,
+                        itemCount = uiState.items.size
+                    )
+                }
+
+                item(key = "month_selector_filters") {
+                    MonthSelectorAndFilters(
+                        selectedMonth = uiState.selectedMonth,
+                        selectedFilter = uiState.selectedFilter,
+                        canGoPrevious = uiState.canGoPrevious,
+                        canGoNext = uiState.canGoNext,
+                        onPreviousMonth = { viewModel.previousMonth() },
+                        onNextMonth = { viewModel.nextMonth() },
+                        onMonthClick = {
+                            val latest = uiState.availableMonths.firstOrNull { it != null }
+                            viewModel.selectMonth(if (uiState.selectedMonth == null) latest else null)
+                        },
+                        onFilterSelected = { filter -> viewModel.setFilter(filter) }
+                    )
+                }
+
+                when {
+                    uiState.items.isEmpty() -> {
+                        item(key = "empty_state_all") {
+                            EmptyStateView()
+                        }
+                    }
+                    filteredItems.isEmpty() -> {
+                        item(key = "empty_state_filtered") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val message = when {
+                                    uiState.selectedMonth != null && uiState.selectedFilter == TransactionFilter.INCOME -> "এই মাসে কোনো জমা নেই"
+                                    uiState.selectedMonth != null && uiState.selectedFilter == TransactionFilter.EXPENSE -> "এই মাসে কোনো খরচ নেই"
+                                    uiState.selectedMonth != null -> "এই মাসে কোনো হিসাব নেই"
+                                    uiState.selectedFilter == TransactionFilter.INCOME -> "কোনো জমা নেই"
+                                    uiState.selectedFilter == TransactionFilter.EXPENSE -> "কোনো খরচ নেই"
+                                    else -> "কোনো হিসাব পাওয়া যায়নি"
+                                }
+                                Text(
+                                    text = message,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        groupedItems.forEach { (dateHeader, itemsInGroup) ->
+                            stickyHeader(key = "header_$dateHeader") {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = MaterialTheme.colorScheme.background
+                                ) {
+                                    Text(
+                                        text = dateHeader,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+
+                            items(
+                                items = itemsInGroup,
+                                key = { it.id }
+                            ) { item ->
+                                val dismissState = rememberSwipeToDismissBoxState(
+                                    confirmValueChange = { dismissValue ->
+                                        if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            viewModel.deleteItem(item)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                )
+
+                                SwipeToDismissBox(
+                                    modifier = Modifier.animateItem(),
+                                    state = dismissState,
+                                    enableDismissFromStartToEnd = false,
+                                    enableDismissFromEndToStart = true,
+                                    backgroundContent = {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(MaterialTheme.colorScheme.errorContainer)
+                                                .padding(horizontal = 20.dp),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "মুছে ফেলুন",
+                                                tint = MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                        }
+                                    },
+                                    content = {
+                                        ShoppingItemCard(item = item)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -280,14 +415,12 @@ fun ShoppingScreen(
     if (uiState.showVoiceRecordDialog) {
         VoiceRecordDialog(
             onStopRecording = { audioFile ->
-                // Dismiss the recorder dialog first, then process
                 viewModel.dismissVoiceRecordDialog()
                 viewModel.processAudioFile(audioFile) {
                     launchGoogleVoiceFallback()
                 }
             },
             onDismiss = {
-                // Called on cancel / NoSpeech / TooShort / Error
                 @Suppress("DEPRECATION")
                 AudioRecorder.clearWavCache(context)
                 viewModel.dismissVoiceRecordDialog()
@@ -298,14 +431,20 @@ fun ShoppingScreen(
     uiState.draftItem?.let { draft ->
         ConfirmSaveDialog(
             draftItem = draft,
-            onConfirm = { name, taka, type -> viewModel.confirmSave(name, taka, type) },
+            onConfirm = { name, taka, type ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                viewModel.confirmSave(name, taka, type)
+            },
             onDismiss = { viewModel.dismissDraftDialog() }
         )
     }
 
     if (uiState.showManualAddDialog) {
         ManualAddDialog(
-            onConfirm = { name, taka, type -> viewModel.confirmSave(name, taka, type) },
+            onConfirm = { name, taka, type ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                viewModel.confirmSave(name, taka, type)
+            },
             onDismiss = { viewModel.dismissManualAddDialog() }
         )
     }
@@ -320,89 +459,319 @@ fun ShoppingScreen(
 }
 
 @Composable
+fun MonthSelectorAndFilters(
+    selectedMonth: YearMonth?,
+    selectedFilter: TransactionFilter,
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onMonthClick: () -> Unit,
+    onFilterSelected: (TransactionFilter) -> Unit
+) {
+    val financeColors = LocalFinanceColors.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Month Selector with fixed width pill and conditional disabled state
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    IconButton(
+                        onClick = onPreviousMonth,
+                        enabled = canGoPrevious,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ChevronLeft,
+                            contentDescription = "পূর্ববর্তী মাস",
+                            tint = if (canGoPrevious) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(150.dp)
+                            .clickable(onClick = onMonthClick)
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = selectedMonth?.displayName ?: "সব সময়",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onNextMonth,
+                        enabled = canGoNext,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "পরবর্তী মাস",
+                            tint = if (canGoNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Filter Chips with outlineVariant border and semantic colors
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = selectedFilter == TransactionFilter.ALL,
+                onClick = { onFilterSelected(TransactionFilter.ALL) },
+                label = { Text("সব") },
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedFilter == TransactionFilter.ALL,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = MaterialTheme.colorScheme.primary
+                ),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+            FilterChip(
+                selected = selectedFilter == TransactionFilter.INCOME,
+                onClick = { onFilterSelected(TransactionFilter.INCOME) },
+                label = { Text("জমা") },
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedFilter == TransactionFilter.INCOME,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = financeColors.income
+                ),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = financeColors.income.copy(alpha = 0.2f),
+                    selectedLabelColor = financeColors.income
+                )
+            )
+            FilterChip(
+                selected = selectedFilter == TransactionFilter.EXPENSE,
+                onClick = { onFilterSelected(TransactionFilter.EXPENSE) },
+                label = { Text("খরচ") },
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedFilter == TransactionFilter.EXPENSE,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = financeColors.expense
+                ),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = financeColors.expense.copy(alpha = 0.2f),
+                    selectedLabelColor = financeColors.expense
+                )
+            )
+        }
+    }
+}
+
+@Composable
 fun HeaderTotalCard(
-    totalIncomeTaka: Double,
-    totalExpenseTaka: Double,
-    netBalanceTaka: Double,
+    totalIncomePaise: Long,
+    totalExpensePaise: Long,
+    netBalancePaise: Long,
     itemCount: Int
 ) {
+    val financeColors = LocalFinanceColors.current
+    val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val netBalanceColor = when {
+        netBalancePaise > 0 -> financeColors.income
+        netBalancePaise < 0 -> financeColors.expense
+        else -> neutralColor
+    }
+    val sign = when {
+        netBalancePaise > 0 -> "+ "
+        netBalancePaise < 0 -> "- "
+        else -> ""
+    }
+    val (intPart, decPart) = MoneyUtils.formatAmountParts(netBalancePaise, hideZeroDecimals = true)
+    val netBalanceText = if (netBalancePaise == 0L) "৳ ০" else (sign + intPart)
+
+    val incomeText = if (totalIncomePaise == 0L) "৳ ০" else ("+ " + MoneyUtils.formatAmount(totalIncomePaise, hideZeroDecimals = true))
+    val incomeColor = if (totalIncomePaise == 0L) neutralColor else financeColors.income
+
+    val expenseText = if (totalExpensePaise == 0L) "৳ ০" else ("- " + MoneyUtils.formatAmount(totalExpensePaise, hideZeroDecimals = true))
+    val expenseColor = if (totalExpensePaise == 0L) neutralColor else financeColors.expense
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp)
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Text(
+                text = "অবশিষ্ট ব্যালেন্স",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.Center
             ) {
-                Column {
+                Text(
+                    text = netBalanceText,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = netBalanceColor,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (netBalancePaise != 0L && decPart.isNotEmpty()) {
                     Text(
-                        text = "মোট হিসাব",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = "$itemCount টি আইটেম",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                        text = decPart,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = netBalanceColor,
+                        modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
-
-                Text(
-                    text = formatCurrencyWithSign(netBalanceTaka),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (netBalanceTaka >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            // Secondary row: মোট জমা and মোট খরচ
+            Text(
+                text = MoneyUtils.toBanglaDigits("$itemCount টি হিসাব"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // মোট জমা
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "মোট জমা: ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                    Text(
-                        text = "+ " + formatCurrency(totalIncomeTaka),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                // মোট জমা (Income Chip)
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = (if (totalIncomePaise == 0L) neutralColor else financeColors.income).copy(alpha = 0.12f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background((if (totalIncomePaise == 0L) neutralColor else financeColors.income).copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SouthWest,
+                                contentDescription = "জমা",
+                                tint = incomeColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "মোট জমা",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = incomeColor,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = incomeText,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = incomeColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
                 }
 
-                // মোট খরচ
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "মোট খরচ: ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                    Text(
-                        text = "- " + formatCurrency(totalExpenseTaka),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                // মোট খরচ (Expense Chip)
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = (if (totalExpensePaise == 0L) neutralColor else financeColors.expense).copy(alpha = 0.12f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background((if (totalExpensePaise == 0L) neutralColor else financeColors.expense).copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NorthEast,
+                                contentDescription = "খরচ",
+                                tint = expenseColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "মোট খরচ",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = expenseColor,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = expenseText,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = expenseColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -411,87 +780,77 @@ fun HeaderTotalCard(
 
 @Composable
 fun ShoppingItemCard(
-    item: ShoppingItem,
-    onDelete: () -> Unit
+    item: ShoppingItem
 ) {
-    val dateFormat = remember {
-        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.forLanguageTag("bn-BD"))
-    }
-    val dateString = remember(item.timestamp) {
-        dateFormat.format(Date(item.timestamp))
-    }
-
+    val financeColors = LocalFinanceColors.current
     val isIncome = item.type == TransactionType.INCOME
-    val sign = if (isIncome) "+ " else "- "
-    val amountText = sign + formatCurrency(item.taka)
+    val timeString = remember(item.timestamp) { MoneyUtils.formatTime(item.timestamp) }
+
+    val iconColor = if (isIncome) financeColors.income else financeColors.expense
+    val containerColor = if (isIncome) financeColors.income.copy(alpha = 0.15f) else financeColors.expense.copy(alpha = 0.15f)
+    val amountSign = if (isIncome) "+ " else "- "
+    val amountText = remember(item.amountPaise, isIncome) {
+        amountSign + MoneyUtils.formatAmount(item.amountPaise, hideZeroDecimals = true)
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = if (isIncome) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Text(
-                            text = if (isIncome) "জমা" else "খরচ",
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isIncome) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = dateString,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(containerColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isIncome) Icons.Default.SouthWest else Icons.Default.NorthEast,
+                    contentDescription = if (isIncome) "জমা" else "খরচ",
+                    tint = iconColor,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = amountText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        fontWeight = FontWeight.Bold,
-                        color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+            Spacer(modifier = Modifier.width(12.dp))
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete Item",
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = timeString,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
             }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = amountText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = iconColor,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
@@ -532,13 +891,25 @@ fun EmptyStateView() {
     }
 }
 
-private fun formatCurrency(taka: Double): String {
-    val formatter = NumberFormat.getNumberInstance(Locale.US) as DecimalFormat
-    formatter.applyPattern("#,##0.00")
-    return "৳ " + formatter.format(taka)
-}
-
-private fun formatCurrencyWithSign(taka: Double): String {
-    val sign = if (taka >= 0) "+ " else "- "
-    return sign + formatCurrency(kotlin.math.abs(taka))
+/**
+ * Groups items (already sorted by timestamp DESC) under date headers.
+ * Items on the same day share one header, so [MoneyUtils.formatDateHeader]
+ * is only invoked once per distinct day instead of once per item.
+ */
+private fun groupItemsByDateHeader(items: List<ShoppingItem>): Map<String, List<ShoppingItem>> {
+    if (items.isEmpty()) return emptyMap()
+    val result = LinkedHashMap<String, MutableList<ShoppingItem>>()
+    val cal = Calendar.getInstance()
+    var lastDayKey = Int.MIN_VALUE
+    var currentHeader: String? = null
+    for (item in items) {
+        cal.timeInMillis = item.timestamp
+        val dayKey = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+        if (dayKey != lastDayKey) {
+            lastDayKey = dayKey
+            currentHeader = MoneyUtils.formatDateHeader(item.timestamp)
+        }
+        result.getOrPut(currentHeader!!) { mutableListOf() }.add(item)
+    }
+    return result
 }

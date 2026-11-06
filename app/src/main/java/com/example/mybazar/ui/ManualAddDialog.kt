@@ -32,7 +32,7 @@ fun ManualAddDialog(
     var selectedType by remember { mutableStateOf<TransactionType?>(null) }
     var takaText by remember { mutableStateOf("") }
 
-    val parsedPaise = MoneyUtils.parseTakaToPaise(takaText)
+    val parsedPaise = remember(takaText) { MoneyUtils.parseTakaToPaise(takaText) }
     val isFormValid = selectedType != null && name.isNotBlank() && parsedPaise > 0L
 
     AlertDialog(
@@ -88,8 +88,7 @@ fun ManualAddDialog(
             TextButton(
                 enabled = isFormValid,
                 onClick = {
-                    val currentType = selectedType
-                    if (currentType != null && isFormValid) {
+                    selectedType?.let { currentType ->
                         onConfirm(name, parsedPaise, currentType)
                     }
                 }
