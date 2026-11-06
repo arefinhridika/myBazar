@@ -13,6 +13,7 @@ class MoneyUtilsTest {
         assertEquals(9999999L, MoneyUtils.parseTakaToPaise("99999.99"))
         assertEquals(12050L, MoneyUtils.parseTakaToPaise("১২০.৫০"))
         assertEquals(2990000000L, MoneyUtils.parseTakaToPaise("২৯৯০0000"))
+        assertEquals(12000000L, MoneyUtils.parseTakaToPaise("১,২০,০০০"))
     }
 
     @Test
@@ -23,36 +24,47 @@ class MoneyUtilsTest {
     }
 
     @Test
-    fun formatAmount_formatsWithBanglaDigitsByDefault() {
-        MoneyUtils.USE_BANGLA_DIGITS = true
+    fun formatAmount_usesBanglaDigitsAndIndianGrouping() {
         assertEquals("৳ ১.১৫", MoneyUtils.formatAmount(115L))
         assertEquals("৳ ২,৯৯,০০,০০০", MoneyUtils.formatAmount(2990000000L))
         assertEquals("৳ ১২০.৫০", MoneyUtils.formatAmount(12050L))
     }
 
     @Test
-    fun formatAmount_formatsWithEnglishDigitsWhenFlagDisabled() {
-        MoneyUtils.USE_BANGLA_DIGITS = false
-        assertEquals("৳ 1.15", MoneyUtils.formatAmount(115L))
-        assertEquals("৳ 2,99,00,000", MoneyUtils.formatAmount(2990000000L))
-        assertEquals("৳ 120.50", MoneyUtils.formatAmount(12050L))
-        MoneyUtils.USE_BANGLA_DIGITS = true
+    fun formatAmount_rendersNegativeSign() {
+        assertEquals("- ৳ ১.১৫", MoneyUtils.formatAmount(-115L))
     }
 
     @Test
-    fun formatAmountParts_hidesZeroDecimalsWhenRequested() {
-        MoneyUtils.USE_BANGLA_DIGITS = true
-        val (intPart1, decPart1) = MoneyUtils.formatAmountParts(12000L, hideZeroDecimals = true)
+    fun formatPaiseToTakaPlain_omitsGroupSeparators() {
+        assertEquals("১২০", MoneyUtils.formatPaiseToTakaPlain(12000L))
+        assertEquals("১২০.৫০", MoneyUtils.formatPaiseToTakaPlain(12050L))
+        assertEquals("২৯৯০০০০০", MoneyUtils.formatPaiseToTakaPlain(2990000000L))
+        assertEquals("", MoneyUtils.formatPaiseToTakaPlain(0L))
+    }
+
+    @Test
+    fun formatAmountParts_returnsAbsoluteParts() {
+        val (intPart1, decPart1) = MoneyUtils.formatAmountParts(12000L)
         assertEquals("৳ ১২০", intPart1)
         assertEquals("", decPart1)
 
-        val (intPart2, decPart2) = MoneyUtils.formatAmountParts(12050L, hideZeroDecimals = true)
+        val (intPart2, decPart2) = MoneyUtils.formatAmountParts(12050L)
         assertEquals("৳ ১২০", intPart2)
         assertEquals(".৫০", decPart2)
+
+        val (intPart3, _) = MoneyUtils.formatAmountParts(-12050L)
+        assertEquals("৳ ১২০", intPart3)
     }
 
     @Test
     fun formatDateHeader_returnsTodayForCurrentTime() {
         assertEquals("আজ", MoneyUtils.formatDateHeader(System.currentTimeMillis()))
+    }
+
+    @Test
+    fun toBanglaDigits_convertsAsciiDigitsOnly() {
+        assertEquals("১২০ টাকা", MoneyUtils.toBanglaDigits("120 টাকা"))
+        assertEquals("০১২৩৪৫৬৭৮৯", MoneyUtils.toBanglaDigits("0123456789"))
     }
 }

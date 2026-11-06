@@ -1,7 +1,7 @@
 package com.example.mybazar.ui
 
-import com.example.mybazar.data.AppTheme
 import com.example.mybazar.data.ShoppingItem
+import com.example.mybazar.data.TimestampBounds
 import com.example.mybazar.data.TransactionType
 import com.example.mybazar.util.YearMonth
 
@@ -30,7 +30,6 @@ data class ShoppingUiState(
     val showVoiceRecordDialog: Boolean = false,
     val showThemeDialog: Boolean = false,
     val showMoreMenu: Boolean = false,
-    val appTheme: AppTheme = AppTheme.SYSTEM,
     val selectedMonth: YearMonth? = null, // null = all time
     val selectedFilter: TransactionFilter = TransactionFilter.ALL,
     val availableMonths: List<YearMonth?> = listOf(null),
@@ -50,4 +49,37 @@ data class ShoppingUiState(
             TransactionFilter.INCOME -> items.filter { it.type == TransactionType.INCOME }
             TransactionFilter.EXPENSE -> items.filter { it.type == TransactionType.EXPENSE }
         }
+
+    companion object {
+        /**
+         * One "সব সময়" entry followed by every calendar month from the newest
+         * transaction (or the current month, whichever is later) back to the oldest.
+         * A selection outside that span is kept so deleting a month's last item
+         * does not move the user to a different view.
+         */
+        fun monthOptions(
+            bounds: TimestampBounds,
+            selectedMonth: YearMonth?,
+            now: YearMonth = YearMonth.current()
+        ): List<YearMonth?> {
+            val earliest = YearMonth.fromTimestamp(bounds.minTimestamp)
+            val latestData = YearMonth.fromTimestamp(bounds.maxTimestamp)
+            val latest = if (latestData != null && latestData > now) latestData else now
+
+            val months = if (earliest == null) {
+                emptyList()
+            } else {
+                generateSequence(latest) { it.previous() }
+                    .takeWhile { it >= earliest }
+                    .toList()
+            }
+
+            val withSelection = if (selectedMonth != null && selectedMonth !in months) {
+                (months + selectedMonth).sortedDescending()
+            } else {
+                months
+            }
+            return listOf<YearMonth?>(null) + withSelection
+        }
+    }
 }

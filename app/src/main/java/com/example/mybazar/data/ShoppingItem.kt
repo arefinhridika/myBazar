@@ -3,6 +3,7 @@ package com.example.mybazar.data
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Ignore
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 enum class TransactionType {
@@ -10,7 +11,10 @@ enum class TransactionType {
     INCOME   // জমা
 }
 
-@Entity(tableName = "shopping_items")
+@Entity(
+    tableName = "shopping_items",
+    indices = [Index(value = ["timestamp"])]
+)
 data class ShoppingItem(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,

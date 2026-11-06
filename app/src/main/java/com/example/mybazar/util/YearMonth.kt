@@ -4,10 +4,6 @@ import java.util.Calendar
 
 data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> { // month 1 to 12
 
-    fun next(): YearMonth {
-        return if (month == 12) YearMonth(year + 1, 1) else YearMonth(year, month + 1)
-    }
-
     fun previous(): YearMonth {
         return if (month == 1) YearMonth(year - 1, 12) else YearMonth(year, month - 1)
     }
@@ -60,11 +56,6 @@ data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> { //
             if (timestamp == null || timestamp <= 0L) return null
             val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
             return YearMonth(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
-        }
-
-        /** Distinct months present in [timestamps], newest first. */
-        fun monthsFromTimestamps(timestamps: List<Long>): List<YearMonth> {
-            return timestamps.mapNotNull { fromTimestamp(it) }.distinct().sortedDescending()
         }
     }
 }

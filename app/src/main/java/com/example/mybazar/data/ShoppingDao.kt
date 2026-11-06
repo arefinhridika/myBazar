@@ -7,29 +7,22 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class TimestampBounds(
+    val minTimestamp: Long?,
+    val maxTimestamp: Long?
+)
+
 @Dao
 interface ShoppingDao {
 
     @Query("SELECT * FROM shopping_items ORDER BY timestamp DESC")
     fun getAllItems(): Flow<List<ShoppingItem>>
 
-    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM shopping_items WHERE type = 'INCOME'")
-    fun getTotalIncomePaise(): Flow<Long>
-
-    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM shopping_items WHERE type = 'EXPENSE'")
-    fun getTotalExpensePaise(): Flow<Long>
-
-    @Query("SELECT DISTINCT timestamp FROM shopping_items ORDER BY timestamp DESC")
-    fun getDistinctTimestamps(): Flow<List<Long>>
+    @Query("SELECT MIN(timestamp) AS minTimestamp, MAX(timestamp) AS maxTimestamp FROM shopping_items")
+    fun getTimestampBounds(): Flow<TimestampBounds>
 
     @Query("SELECT * FROM shopping_items WHERE timestamp >= :startTimestamp AND timestamp < :endTimestamp ORDER BY timestamp DESC")
     fun getItemsForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<List<ShoppingItem>>
-
-    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM shopping_items WHERE type = 'INCOME' AND timestamp >= :startTimestamp AND timestamp < :endTimestamp")
-    fun getIncomeForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<Long>
-
-    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM shopping_items WHERE type = 'EXPENSE' AND timestamp >= :startTimestamp AND timestamp < :endTimestamp")
-    fun getExpenseForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: ShoppingItem): Long

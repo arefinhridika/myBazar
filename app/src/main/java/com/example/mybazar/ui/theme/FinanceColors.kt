@@ -1,7 +1,5 @@
 package com.example.mybazar.ui.theme
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
@@ -33,10 +31,3 @@ val DarkFinanceColors = FinanceColors(
 )
 
 val LocalFinanceColors = staticCompositionLocalOf { LightFinanceColors }
-
-object FinanceTheme {
-    val colors: FinanceColors
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalFinanceColors.current
-}

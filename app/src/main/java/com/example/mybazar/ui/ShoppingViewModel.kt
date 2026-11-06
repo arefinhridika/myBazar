@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -29,8 +28,8 @@ import java.io.File
 
 private data class DbData(
     val items: List<ShoppingItem>,
-    val income: Long,
-    val expense: Long
+    val incomePaise: Long,
+    val expensePaise: Long
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,69 +41,42 @@ class ShoppingViewModel(
     private val selectedMonthFlow = MutableStateFlow<YearMonth?>(null)
     private val _internalState = MutableStateFlow(ShoppingUiState())
 
-    // null first = "সব সময়", then months with data, newest first.
-    // Memoized so UI-only emissions (dialogs, theme, status) don't recompute it.
-    private val availableMonthsFlow = repository.distinctTimestamps
-        .map { timestamps -> listOf<YearMonth?>(null) + YearMonth.monthsFromTimestamps(timestamps) }
-        .distinctUntilChanged()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = listOf<YearMonth?>(null)
-        )
-
-    init {
-        // If the selected month loses all its items (e.g. deleted), fall back to all time.
-        viewModelScope.launch {
-            combine(availableMonthsFlow, selectedMonthFlow) { months, selected -> selected to months }
-                .collect { (selected, months) ->
-                    if (selected != null && selected !in months) {
-                        selectedMonthFlow.value = null
-                    }
-                }
-        }
-    }
-
-    // DB queries only depend on the selected month range.
-    // flatMapLatest ONLY re-subscribes when selectedMonthFlow changes.
+    // Totals are derived from the items the UI already loads, so a data change
+    // submits one query instead of separate items/income/expense subscriptions.
     private val dbDataFlow = selectedMonthFlow.flatMapLatest { month ->
         val itemsFlow = if (month != null) {
             repository.getItemsForDateRange(month.startTimestamp, month.endTimestamp)
         } else {
             repository.allItems
         }
-        val incomeFlow = if (month != null) {
-            repository.getIncomeForDateRange(month.startTimestamp, month.endTimestamp)
-        } else {
-            repository.totalIncomePaise
-        }
-        val expenseFlow = if (month != null) {
-            repository.getExpenseForDateRange(month.startTimestamp, month.endTimestamp)
-        } else {
-            repository.totalExpensePaise
-        }
-
-        combine(itemsFlow, incomeFlow, expenseFlow) { items, income, expense ->
+        itemsFlow.map { items ->
+            var income = 0L
+            var expense = 0L
+            for (item in items) {
+                if (item.type == TransactionType.INCOME) {
+                    income += item.amountPaise
+                } else {
+                    expense += item.amountPaise
+                }
+            }
             DbData(items, income, expense)
         }
     }
 
-    // Merge database outputs with UI-only states (dialogs, filter, status messages) and theme.
-    // Neither theme changes nor dialog openings will ever re-trigger database subscriptions.
+    // Merge database outputs with UI-only states (dialogs, filter, status messages).
+    // Theme is exposed separately so toggling it does not recompose every list state.
     val uiState: StateFlow<ShoppingUiState> = combine(
         dbDataFlow,
         selectedMonthFlow,
-        themePreferences.themeFlow,
-        availableMonthsFlow,
+        repository.timestampBounds,
         _internalState
-    ) { dbData, month, currentTheme, available, internal ->
+    ) { dbData, month, bounds, internal ->
         internal.copy(
             items = dbData.items,
-            totalIncomePaise = dbData.income,
-            totalExpensePaise = dbData.expense,
-            appTheme = currentTheme,
+            totalIncomePaise = dbData.incomePaise,
+            totalExpensePaise = dbData.expensePaise,
             selectedMonth = month,
-            availableMonths = available,
+            availableMonths = ShoppingUiState.monthOptions(bounds, month),
             isLoading = false
         )
     }.stateIn(
@@ -113,20 +85,14 @@ class ShoppingViewModel(
         initialValue = ShoppingUiState(isLoading = true)
     )
 
-    /** Narrow flow for MainActivity — directly sources from ThemePreferences without touching UI state. */
     val appThemeFlow: StateFlow<AppTheme> = themePreferences.themeFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = AppTheme.SYSTEM
-        )
 
     fun selectMonth(month: YearMonth?) {
         selectedMonthFlow.value = month
     }
 
     fun nextMonth() {
-        val months = availableMonthsFlow.value
+        val months = uiState.value.availableMonths
         val idx = months.indexOf(selectedMonthFlow.value)
         if (idx > 0) {
             selectedMonthFlow.value = months[idx - 1]
@@ -134,7 +100,7 @@ class ShoppingViewModel(
     }
 
     fun previousMonth() {
-        val months = availableMonthsFlow.value
+        val months = uiState.value.availableMonths
         val idx = months.indexOf(selectedMonthFlow.value)
         if (idx in 0 until months.lastIndex) {
             selectedMonthFlow.value = months[idx + 1]
@@ -257,7 +223,7 @@ class ShoppingViewModel(
 
         viewModelScope.launch {
             repository.addItem(name = name.trim(), amountPaise = amountPaise, type = type)
-            val takaString = MoneyUtils.formatPaiseToCurrency(amountPaise)
+            val takaString = MoneyUtils.formatAmount(amountPaise)
             val label = if (type == TransactionType.INCOME) "জমা" else "খরচ"
             _internalState.update {
                 it.copy(

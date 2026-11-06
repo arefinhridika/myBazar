@@ -7,13 +7,9 @@ import kotlinx.coroutines.withContext
 
 interface ShoppingRepository {
     val allItems: Flow<List<ShoppingItem>>
-    val totalIncomePaise: Flow<Long>
-    val totalExpensePaise: Flow<Long>
-    val distinctTimestamps: Flow<List<Long>>
+    val timestampBounds: Flow<TimestampBounds>
 
     fun getItemsForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<List<ShoppingItem>>
-    fun getIncomeForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<Long>
-    fun getExpenseForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<Long>
 
     suspend fun addItem(
         name: String,
@@ -34,20 +30,10 @@ class ShoppingRepositoryImpl(
 ) : ShoppingRepository {
 
     override val allItems: Flow<List<ShoppingItem>> = dao.getAllItems()
-    override val totalIncomePaise: Flow<Long> = dao.getTotalIncomePaise()
-    override val totalExpensePaise: Flow<Long> = dao.getTotalExpensePaise()
-    override val distinctTimestamps: Flow<List<Long>> = dao.getDistinctTimestamps()
+    override val timestampBounds: Flow<TimestampBounds> = dao.getTimestampBounds()
 
     override fun getItemsForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<List<ShoppingItem>> {
         return dao.getItemsForDateRange(startTimestamp, endTimestamp)
-    }
-
-    override fun getIncomeForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<Long> {
-        return dao.getIncomeForDateRange(startTimestamp, endTimestamp)
-    }
-
-    override fun getExpenseForDateRange(startTimestamp: Long, endTimestamp: Long): Flow<Long> {
-        return dao.getExpenseForDateRange(startTimestamp, endTimestamp)
     }
 
     override suspend fun addItem(name: String, amountPaise: Long, type: TransactionType, timestamp: Long): Long {

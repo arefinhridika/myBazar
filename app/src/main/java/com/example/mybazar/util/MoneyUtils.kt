@@ -10,37 +10,24 @@ import kotlin.math.abs
 
 object MoneyUtils {
 
-    var USE_BANGLA_DIGITS: Boolean = true
+    private const val BANGLA_ZERO = '০'
 
-    private val englishToBanglaDigits = mapOf(
-        '0' to '০', '1' to '১', '2' to '২', '3' to '৩', '4' to '৪',
-        '5' to '৫', '6' to '৬', '7' to '৭', '8' to '৮', '9' to '৯'
-    )
-
-    private val banglaToEnglishDigits = mapOf(
-        '০' to '0', '১' to '1', '২' to '2', '৩' to '3', '৪' to '4',
-        '৫' to '5', '৬' to '6', '৭' to '7', '৮' to '8', '৯' to '9'
-    )
-
-    // Cached locale and formatter — SimpleDateFormat is not thread-safe; each thread gets its own.
+    // SimpleDateFormat is not thread-safe; each thread gets its own.
     private val BN_LOCALE = Locale.forLanguageTag("bn-BD")
     private val DATE_HEADER_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue() = SimpleDateFormat("dd MMMM yyyy", BN_LOCALE)
     }
 
-    fun toBanglaDigits(input: String): String {
-        if (!USE_BANGLA_DIGITS) return input
-        val sb = StringBuilder(input.length)
+    fun toBanglaDigits(input: String): String = buildString(input.length) {
         for (ch in input) {
-            sb.append(englishToBanglaDigits[ch] ?: ch)
+            append(if (ch in '0'..'9') BANGLA_ZERO + (ch - '0') else ch)
         }
-        return sb.toString()
     }
 
-    fun normalizeBanglaDigits(input: String): String {
-        val sb = StringBuilder(input.length)
-        for (ch in input) sb.append(banglaToEnglishDigits[ch] ?: ch)
-        return sb.toString()
+    fun normalizeBanglaDigits(input: String): String = buildString(input.length) {
+        for (ch in input) {
+            append(if (ch in '০'..'৯') '0' + (ch - '০') else ch)
+        }
     }
 
     fun parseTakaToPaise(text: String): Long {
@@ -60,17 +47,26 @@ object MoneyUtils {
         return Math.round(taka * 100.0)
     }
 
+    /** Unformatted value for editable amount fields — no group separators. */
     fun formatPaiseToTakaPlain(paise: Long): String {
         if (paise <= 0L) return ""
-        val (intDigits, decDigits) = formatEnglishParts(paise, hideZeroDecimals = true)
-        return toBanglaDigits(intDigits + decDigits)
+        val taka = paise / 100L
+        val paiseRemainder = paise % 100L
+        val plain = if (paiseRemainder == 0L) {
+            taka.toString()
+        } else {
+            String.format(Locale.ENGLISH, "%d.%02d", taka, paiseRemainder)
+        }
+        return toBanglaDigits(plain)
     }
 
     fun formatAmount(paise: Long, hideZeroDecimals: Boolean = true): String {
+        val sign = if (paise < 0L) "- " else ""
         val (intDigits, decDigits) = formatEnglishParts(paise, hideZeroDecimals)
-        return toBanglaDigits("৳ $intDigits$decDigits")
+        return sign + toBanglaDigits("৳ $intDigits$decDigits")
     }
 
+    /** Absolute-value parts; callers render any leading sign themselves. */
     fun formatAmountParts(paise: Long, hideZeroDecimals: Boolean = true): Pair<String, String> {
         val (intDigits, decDigits) = formatEnglishParts(paise, hideZeroDecimals)
         return toBanglaDigits("৳ $intDigits") to toBanglaDigits(decDigits)
@@ -96,20 +92,15 @@ object MoneyUtils {
         val rest = s.substring(0, s.length - 3)
         // Build groups in forward order (O(n)) then join — avoids repeated insert(0, …) which is O(n²)
         val groups = mutableListOf<String>()
-        var i = 0
         // First group may be 1 or 2 digits (rest.length % 2 == 0 → 2, else → 1)
         val firstGroupSize = if (rest.length % 2 == 0) 2 else 1
         groups.add(rest.substring(0, firstGroupSize))
-        i = firstGroupSize
+        var i = firstGroupSize
         while (i < rest.length) {
             groups.add(rest.substring(i, i + 2))
             i += 2
         }
         return groups.joinToString(",") + ",$last3"
-    }
-
-    fun formatPaiseToCurrency(paise: Long): String {
-        return formatAmount(paise, hideZeroDecimals = true)
     }
 
     fun formatDateHeader(timestamp: Long): String {
