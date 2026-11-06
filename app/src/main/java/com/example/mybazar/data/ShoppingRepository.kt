@@ -19,6 +19,7 @@ interface ShoppingRepository {
     ): Long
 
     suspend fun restoreItem(item: ShoppingItem): Long
+    suspend fun updateItem(item: ShoppingItem)
     suspend fun deleteItem(item: ShoppingItem)
     suspend fun deleteItemById(id: Long)
     suspend fun clearAll()
@@ -46,6 +47,12 @@ class ShoppingRepositoryImpl(
     override suspend fun restoreItem(item: ShoppingItem): Long {
         return withContext(ioDispatcher) {
             dao.insertItem(item)
+        }
+    }
+
+    override suspend fun updateItem(item: ShoppingItem) {
+        withContext(ioDispatcher) {
+            dao.updateItem(item)
         }
     }
 

@@ -229,6 +229,7 @@ class ShoppingViewModel(
                 it.copy(
                     draftItem = null,
                     showManualAddDialog = false,
+                    lastDeletedItem = null,
                     statusMessage = "\"${name.trim()}\" $takaString ($label) যোগ করা হয়েছে"
                 )
             }
@@ -245,6 +246,37 @@ class ShoppingViewModel(
 
     fun dismissManualAddDialog() {
         _internalState.update { it.copy(showManualAddDialog = false) }
+    }
+
+    fun startEdit(item: ShoppingItem) {
+        _internalState.update { it.copy(editingItem = item) }
+    }
+
+    fun dismissEditDialog() {
+        _internalState.update { it.copy(editingItem = null) }
+    }
+
+    fun confirmEdit(name: String, amountPaise: Long, type: TransactionType, timestamp: Long) {
+        if (name.isBlank() || amountPaise <= 0L) return
+        val original = _internalState.value.editingItem ?: return
+
+        val updated = original.copy(
+            name = name.trim(),
+            amountPaise = amountPaise,
+            type = type,
+            timestamp = timestamp
+        )
+        _internalState.update { it.copy(editingItem = null) }
+
+        viewModelScope.launch {
+            repository.updateItem(updated)
+            _internalState.update {
+                it.copy(
+                    lastDeletedItem = null,
+                    statusMessage = "\"${updated.name}\" আপডেট করা হয়েছে"
+                )
+            }
+        }
     }
 
     fun requestDelete(item: ShoppingItem) {
@@ -283,6 +315,6 @@ class ShoppingViewModel(
     }
 
     fun clearStatusMessage() {
-        _internalState.update { it.copy(statusMessage = null) }
+        _internalState.update { it.copy(statusMessage = null, lastDeletedItem = null) }
     }
 }

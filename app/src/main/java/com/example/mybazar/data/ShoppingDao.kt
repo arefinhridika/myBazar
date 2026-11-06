@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 data class TimestampBounds(
@@ -26,6 +27,9 @@ interface ShoppingDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: ShoppingItem): Long
+
+    @Update
+    suspend fun updateItem(item: ShoppingItem)
 
     @Delete
     suspend fun deleteItem(item: ShoppingItem)

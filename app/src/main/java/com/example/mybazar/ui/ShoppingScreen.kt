@@ -333,6 +333,7 @@ fun ShoppingScreen(
                             ) { item ->
                                 SwipeToDeleteTransaction(
                                     item = item,
+                                    onEditRequested = { viewModel.startEdit(item) },
                                     onDeleteRequested = { viewModel.requestDelete(item) },
                                     modifier = Modifier.animateItem()
                                 )
@@ -342,6 +343,17 @@ fun ShoppingScreen(
                 }
             }
         }
+    }
+
+    uiState.editingItem?.let { item ->
+        EditTransactionDialog(
+            item = item,
+            onConfirm = { name, amountPaise, type, timestamp ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                viewModel.confirmEdit(name, amountPaise, type, timestamp)
+            },
+            onDismiss = { viewModel.dismissEditDialog() }
+        )
     }
 
     uiState.pendingDeleteItem?.let { item ->

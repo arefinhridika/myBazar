@@ -35,7 +35,8 @@ data class ShoppingUiState(
     val availableMonths: List<YearMonth?> = listOf(null),
     val statusMessage: String? = null,
     val lastDeletedItem: ShoppingItem? = null,
-    val pendingDeleteItem: ShoppingItem? = null
+    val pendingDeleteItem: ShoppingItem? = null,
+    val editingItem: ShoppingItem? = null
 ) {
     val netBalancePaise: Long get() = totalIncomePaise - totalExpensePaise
 

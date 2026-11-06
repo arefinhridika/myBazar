@@ -46,6 +46,7 @@ import com.example.mybazar.util.MoneyUtils
 @Composable
 fun SwipeToDeleteTransaction(
     item: ShoppingItem,
+    onEditRequested: () -> Unit,
     onDeleteRequested: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -83,14 +84,20 @@ fun SwipeToDeleteTransaction(
             }
         },
         content = {
-            ShoppingItemCard(item = item, onDeleteClick = onDeleteRequested)
+            ShoppingItemCard(
+                item = item,
+                onClick = onEditRequested,
+                onDeleteClick = onDeleteRequested
+            )
         }
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingItemCard(
     item: ShoppingItem,
+    onClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val financeColors = LocalFinanceColors.current
@@ -105,6 +112,7 @@ fun ShoppingItemCard(
     }
 
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
