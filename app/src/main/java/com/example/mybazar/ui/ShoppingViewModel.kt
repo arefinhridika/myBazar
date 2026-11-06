@@ -247,7 +247,17 @@ class ShoppingViewModel(
         _internalState.update { it.copy(showManualAddDialog = false) }
     }
 
-    fun deleteItem(item: ShoppingItem) {
+    fun requestDelete(item: ShoppingItem) {
+        _internalState.update { it.copy(pendingDeleteItem = item) }
+    }
+
+    fun cancelDelete() {
+        _internalState.update { it.copy(pendingDeleteItem = null) }
+    }
+
+    fun confirmDelete() {
+        val item = _internalState.value.pendingDeleteItem ?: return
+        _internalState.update { it.copy(pendingDeleteItem = null) }
         viewModelScope.launch {
             repository.deleteItem(item)
             _internalState.update {

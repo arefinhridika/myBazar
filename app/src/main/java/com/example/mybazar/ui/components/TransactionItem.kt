@@ -46,7 +46,7 @@ import com.example.mybazar.util.MoneyUtils
 @Composable
 fun SwipeToDeleteTransaction(
     item: ShoppingItem,
-    onDelete: () -> Unit,
+    onDeleteRequested: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -54,11 +54,10 @@ fun SwipeToDeleteTransaction(
         confirmValueChange = { dismissValue ->
             if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onDelete()
-                true
-            } else {
-                false
+                onDeleteRequested()
             }
+            // The row springs back and waits for the confirmation dialog.
+            false
         }
     )
 
@@ -84,7 +83,7 @@ fun SwipeToDeleteTransaction(
             }
         },
         content = {
-            ShoppingItemCard(item = item, onDelete = onDelete)
+            ShoppingItemCard(item = item, onDeleteClick = onDeleteRequested)
         }
     )
 }
@@ -92,7 +91,7 @@ fun SwipeToDeleteTransaction(
 @Composable
 fun ShoppingItemCard(
     item: ShoppingItem,
-    onDelete: () -> Unit
+    onDeleteClick: () -> Unit
 ) {
     val financeColors = LocalFinanceColors.current
     val isIncome = item.type == TransactionType.INCOME
@@ -164,7 +163,7 @@ fun ShoppingItemCard(
                 softWrap = false
             )
 
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = onDeleteClick) {
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = "মুছে ফেলুন",

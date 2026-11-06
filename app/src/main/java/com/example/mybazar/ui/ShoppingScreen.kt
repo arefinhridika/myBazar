@@ -333,7 +333,7 @@ fun ShoppingScreen(
                             ) { item ->
                                 SwipeToDeleteTransaction(
                                     item = item,
-                                    onDelete = { viewModel.deleteItem(item) },
+                                    onDeleteRequested = { viewModel.requestDelete(item) },
                                     modifier = Modifier.animateItem()
                                 )
                             }
@@ -342,6 +342,17 @@ fun ShoppingScreen(
                 }
             }
         }
+    }
+
+    uiState.pendingDeleteItem?.let { item ->
+        ConfirmDeleteDialog(
+            item = item,
+            onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                viewModel.confirmDelete()
+            },
+            onDismiss = { viewModel.cancelDelete() }
+        )
     }
 
     if (uiState.showVoiceRecordDialog) {
