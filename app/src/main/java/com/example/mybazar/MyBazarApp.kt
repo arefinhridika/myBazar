@@ -33,7 +33,7 @@ class MyBazarApp : Application() {
         applicationScope.launch {
             try {
                 if (NetworkUtils.isNetworkAvailable(this@MyBazarApp)) {
-                    ElevenLabsUserClient.checkCredits()
+                    ElevenLabsUserClient.refresh()
                 }
             } catch (_: Exception) {}
         }

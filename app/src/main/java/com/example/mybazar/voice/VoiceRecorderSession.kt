@@ -3,6 +3,7 @@ package com.example.mybazar.voice
 import android.content.Context
 import android.util.Log
 import com.example.mybazar.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,16 +21,19 @@ class VoiceRecorderSession(
     private val TAG = "VoiceRecorder"
 
     private val scope = CoroutineScope(Dispatchers.Default)
-    private var captureJob: Job? = null
+    private var levelJob: Job? = null
 
     @Volatile
     private var stopped = false
 
-    private val pcmCapture = PcmCapture(config)
-    private val speechDetector: SileroSpeechDetector = SileroSpeechDetector(context, config)
+    @Volatile
+    private var sessionJob: Job? = null
+
+    private var pcmCapture: PcmCapture? = null
+    private var speechDetector: SileroSpeechDetector? = null
+    private var wavWriter: WavWriter? = null
     private val noiseFloorTracker = NoiseFloorTracker(config.noiseFloorAlpha)
     private val endpointer = Endpointer(config)
-    private val wavWriter = WavWriter(context, config.sampleRate)
 
     // Ring buffer for pre-speech audio (so the first syllable isn't clipped)
     private val preSpeechFrames = config.preSpeechMs / ((config.frameSize * 1000) / config.sampleRate) + 2
@@ -50,11 +54,10 @@ class VoiceRecorderSession(
 
     private var wavFile: File? = null
     private var startTimeMs: Long = 0
-    private var totalMs: Long = 0
     private var lastLogTimeMs: Long = 0
 
     fun start() {
-        if (captureJob != null) return
+        if (sessionJob != null) return
 
         stopped = false
         speechStarted = false
@@ -63,20 +66,58 @@ class VoiceRecorderSession(
         Endpointer.debugLogging = BuildConfig.DEBUG
         _stateFlow.value = RecorderState.Listening
         _resultFlow.value = null
+        _levelFlow.value = 0f
+        _isSpeechFlow.value = false
         startTimeMs = System.currentTimeMillis()
         lastLogTimeMs = startTimeMs
 
-        wavFile = wavWriter.start()
+        sessionJob = scope.launch { startInternal() }
+    }
 
-        pcmCapture.start { frame ->
-            processFrame(frame)
-        }
+    private fun startInternal() {
+        try {
+            val detector = SileroSpeechDetector(context, config)
+            val capture = PcmCapture(config)
+            val writer = WavWriter(context, config.sampleRate)
+            val file = writer.start()
 
-        // Observe level changes from PcmCapture for the UI waveform
-        captureJob = scope.launch {
-            pcmCapture.levelFlow.collect { level ->
-                _levelFlow.value = level
+            synchronized(this) {
+                if (stopped) {
+                    writer.close()
+                    file.delete()
+                    return
+                }
+                wavFile = file
+                wavWriter = writer
+                speechDetector = detector
+                pcmCapture = capture
             }
+
+            levelJob = scope.launch {
+                capture.levelFlow.collect { level ->
+                    _levelFlow.value = level
+                }
+            }
+
+            val started = capture.start { frame ->
+                processFrame(frame)
+            }
+
+            if (stopped) {
+                // stop() ran while the microphone was starting; release it here.
+                levelJob?.cancel()
+                levelJob = null
+                capture.stop()
+                return
+            }
+
+            if (!started) {
+                fail("মাইক্রোফোন শুরু করা যায়নি")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            fail(e.message ?: "রেকর্ডার শুরু করা যায়নি")
         }
     }
 
@@ -88,59 +129,92 @@ class VoiceRecorderSession(
         if (stopped) return
         stopped = true
 
-        captureJob?.cancel()
-        captureJob = null
-        pcmCapture.stop()
-        wavWriter.close()
-        speechDetector.close()
+        sessionJob?.cancel()
+        sessionJob = null
+        cleanup()
 
-        totalMs = System.currentTimeMillis() - startTimeMs
-        val result = endpointer.getResult(wavFile ?: File(""))
+        val file = wavFile
+        val result = endpointer.getResult(file ?: File(""))
         _resultFlow.value = result
         _stateFlow.value = RecorderState.Done
 
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "Finished naturally: totalMs=$totalMs, result=$result")
+            Log.d(TAG, "Finished naturally: totalMs=${System.currentTimeMillis() - startTimeMs}, result=$result")
         }
 
         if (result !is RecorderResult.Speech) {
-            wavFile?.delete()
+            file?.delete()
         }
+        wavFile = null
     }
 
     /**
      * Called by the UI when the user taps Cancel, or by DisposableEffect on dialog close.
-     * Marks the result as NoSpeech and cleans up.
+     * A user cancel is silent: no result is emitted so the caller does not fall back.
      */
     fun stop() {
         if (stopped) return
         stopped = true
 
-        endpointer.cancel()   // mark Cancel so getResult() → NoSpeech
-        captureJob?.cancel()
-        captureJob = null
-        pcmCapture.stop()
-        wavWriter.close()
-        speechDetector.close()
+        sessionJob?.cancel()
+        sessionJob = null
+        cleanup()
 
-        totalMs = System.currentTimeMillis() - startTimeMs
-        _resultFlow.value = RecorderResult.NoSpeech
+        wavFile?.delete()
+        wavFile = null
         _stateFlow.value = RecorderState.Done
 
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, "Stopped by user: totalMs=$totalMs")
+            Log.d(TAG, "Stopped by user: totalMs=${System.currentTimeMillis() - startTimeMs}")
         }
+    }
+
+    private fun fail(reason: String) {
+        if (stopped) return
+        stopped = true
+
+        sessionJob?.cancel()
+        sessionJob = null
+        cleanup()
 
         wavFile?.delete()
+        wavFile = null
+
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Recorder error: $reason")
+        }
+
+        _resultFlow.value = RecorderResult.Error(reason)
+        _stateFlow.value = RecorderState.Done
+    }
+
+    @Synchronized
+    private fun cleanup() {
+        levelJob?.cancel()
+        levelJob = null
+        pcmCapture?.stop()
+        pcmCapture = null
+        wavWriter?.close()
+        wavWriter = null
+        speechDetector?.close()
+        speechDetector = null
+        _levelFlow.value = 0f
+        _isSpeechFlow.value = false
     }
 
     private fun processFrame(frame: ShortArray) {
         if (stopped) return
+        val detector = speechDetector ?: return
+        val writer = wavWriter ?: return
 
         // Work on a copy so the ring buffer holds independent data
         val frameCopy = frame.copyOf()
 
-        val isSpeech = speechDetector.isSpeech(frame)
+        val isSpeech = try {
+            detector.isSpeech(frame)
+        } catch (_: Exception) {
+            return
+        }
         val levelDb = calculateDbfs(frame)
         val noiseFloorDb = noiseFloorTracker.update(frame, isSpeech)
 
@@ -156,14 +230,14 @@ class VoiceRecorderSession(
         if (gatedSpeech && !speechStarted) {
             speechStarted = true
             for (buffered in ringBuffer) {
-                wavWriter.writeFrame(buffered)
+                writer.writeFrame(buffered)
             }
             ringBuffer.clear()
         }
 
         if (speechStarted) {
             // Write every frame after speech start (silence included — ElevenLabs handles it)
-            wavWriter.writeFrame(frameCopy)
+            writer.writeFrame(frameCopy)
         } else {
             // Keep a rolling window of pre-speech frames
             if (ringBuffer.size >= preSpeechFrames) ringBuffer.removeFirst()
@@ -171,6 +245,13 @@ class VoiceRecorderSession(
         }
 
         if (shouldEnd) {
+            finishNaturally()
+            return
+        }
+
+        val elapsedMs = System.currentTimeMillis() - startTimeMs
+        if (speechStarted && elapsedMs >= config.maxRecordingMs) {
+            endpointer.forceFinish()
             finishNaturally()
             return
         }

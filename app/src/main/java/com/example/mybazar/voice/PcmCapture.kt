@@ -1,77 +1,137 @@
 package com.example.mybazar.voice
 
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.max
+import kotlin.math.sqrt
 
 class PcmCapture(
     private val config: RecorderConfig
 ) {
     private var audioRecord: AudioRecord? = null
+    private var noiseSuppressor: NoiseSuppressor? = null
+    private var automaticGainControl: AutomaticGainControl? = null
+    @Volatile
     private var isRecording = false
+
     private val _levelFlow = MutableStateFlow(0f)
     val levelFlow: StateFlow<Float> = _levelFlow
 
-    private val bufferSize: Int = AudioRecord.getMinBufferSize(
-        config.sampleRate,
-        AudioFormat.CHANNEL_IN_MONO,
-        AudioFormat.ENCODING_PCM_16BIT
-    ) * 2
+    /**
+     * Returns false when the microphone could not be initialized so the session
+     * can surface a RecorderResult.Error instead of crashing.
+     */
+    @SuppressLint("MissingPermission")
+    @Synchronized
+    fun start(onFrame: (ShortArray) -> Unit): Boolean {
+        if (isRecording) return true
 
-    fun start(onFrame: (ShortArray) -> Unit) {
-        audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        val minBufferSize = AudioRecord.getMinBufferSize(
             config.sampleRate,
             AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize
+            AudioFormat.ENCODING_PCM_16BIT
         )
-
-        if (config.enableNoiseSuppressor) {
-            attachNoiseSuppressor()
+        val bufferSize = if (minBufferSize > 0) {
+            max(minBufferSize * 2, config.frameSize * 4)
+        } else {
+            config.frameSize * 4
         }
 
-        if (config.enableAutomaticGainControl) {
-            attachAutomaticGainControl()
-        }
-
-        audioRecord?.startRecording()
-        isRecording = true
-
-        Thread {
-            val buffer = ShortArray(config.frameSize)
-            while (isRecording) {
-                val read = audioRecord?.read(buffer, 0, buffer.size) ?: 0
-                if (read > 0) {
-                    val level = calculateLevel(buffer)
-                    _levelFlow.value = level
-                    onFrame(buffer)
-                }
+        return try {
+            val recorder = AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                config.sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferSize
+            )
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                recorder.release()
+                return false
             }
-        }.start()
+
+            audioRecord = recorder
+            attachEffects(recorder.audioSessionId)
+            recorder.startRecording()
+            isRecording = true
+
+            Thread {
+                val buffer = ShortArray(config.frameSize)
+                while (isRecording) {
+                    val read = try {
+                        recorder.read(buffer, 0, buffer.size)
+                    } catch (_: Exception) {
+                        -1
+                    }
+                    if (read > 0) {
+                        val frame = buffer.copyOf(read)
+                        _levelFlow.value = calculateLevel(frame)
+                        onFrame(frame)
+                    } else if (read < 0) {
+                        break
+                    }
+                }
+            }.apply {
+                name = "PcmCapture"
+                start()
+            }
+            true
+        } catch (_: Exception) {
+            releaseResources()
+            false
+        }
     }
 
+    @Synchronized
     fun stop() {
+        val recorder = audioRecord
+        if (!isRecording && recorder == null) return
         isRecording = false
-        audioRecord?.stop()
-        audioRecord?.release()
         audioRecord = null
+        try {
+            recorder?.stop()
+        } catch (_: Exception) {
+        }
+        releaseResources()
     }
 
-    private fun attachNoiseSuppressor() {
-        val ns = audioRecord?.getAudioSessionId()?.let { sessionId ->
-            android.media.audiofx.NoiseSuppressor.create(sessionId)
+    private fun attachEffects(sessionId: Int) {
+        if (config.enableNoiseSuppressor) {
+            try {
+                noiseSuppressor = NoiseSuppressor.create(sessionId)?.apply { setEnabled(true) }
+            } catch (_: Exception) {
+            }
         }
-        ns?.setEnabled(true)
+        if (config.enableAutomaticGainControl) {
+            try {
+                automaticGainControl = AutomaticGainControl.create(sessionId)?.apply { setEnabled(true) }
+            } catch (_: Exception) {
+            }
+        }
     }
 
-    private fun attachAutomaticGainControl() {
-        val agc = audioRecord?.getAudioSessionId()?.let { sessionId ->
-            android.media.audiofx.AutomaticGainControl.create(sessionId)
+    private fun releaseResources() {
+        try {
+            noiseSuppressor?.release()
+        } catch (_: Exception) {
         }
-        agc?.setEnabled(true)
+        noiseSuppressor = null
+        try {
+            automaticGainControl?.release()
+        } catch (_: Exception) {
+        }
+        automaticGainControl = null
+        try {
+            audioRecord?.release()
+        } catch (_: Exception) {
+        }
+        audioRecord = null
     }
 
     private fun calculateLevel(frame: ShortArray): Float {
@@ -79,7 +139,7 @@ class PcmCapture(
         for (sample in frame) {
             sum += sample * sample
         }
-        val rms = kotlin.math.sqrt(sum / frame.size)
+        val rms = sqrt(sum / frame.size)
         return (rms / 32768.0).toFloat()
     }
 }

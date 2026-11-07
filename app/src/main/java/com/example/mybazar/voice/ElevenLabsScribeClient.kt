@@ -7,6 +7,7 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -50,7 +51,7 @@ object ElevenLabsScribeClient {
                 val bodyString = response.body?.string() ?: ""
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        HttpException("ElevenLabs API Error: ${response.code} $bodyString")
+                        HttpException(response.code, "ElevenLabs API Error: ${response.code} $bodyString")
                     )
                 }
 
@@ -67,14 +68,18 @@ object ElevenLabsScribeClient {
     }
 
     fun parseResponseJson(jsonString: String): String? {
-        val regex = Regex(""""text"\s*:\s*"([^"]*)"""")
-        val match = regex.find(jsonString)
-        if (match != null) {
-            val text = match.groupValues[1].trim()
-            if (text.isNotBlank()) return text
+        return try {
+            JSONObject(jsonString)
+                .optString("text")
+                .trim()
+                .takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
         }
-        return null
     }
 
-    class HttpException(message: String) : Exception(message)
+    class HttpException(
+        val code: Int,
+        message: String
+    ) : Exception(message)
 }

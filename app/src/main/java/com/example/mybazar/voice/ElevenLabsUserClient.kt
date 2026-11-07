@@ -16,17 +16,23 @@ object ElevenLabsUserClient {
             .build()
     }
 
-    var isAvailable: Boolean = false
-        private set
+    private val availabilityCache = ElevenLabsAvailabilityCache()
 
-    fun disableForSession() {
-        isAvailable = false
+    /**
+     * True when Scribe should be attempted. Uses a cached result when it is
+     * still fresh, otherwise checks /v1/user; transient check failures are not
+     * cached so the next recording retries.
+     */
+    suspend fun ensureAvailable(nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (ElevenLabsConfig.apiKey.isBlank()) return false
+        availabilityCache.get(nowMs)?.let { return it.isUsable }
+        return refresh(nowMs)
     }
 
-    suspend fun checkCredits(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun refresh(nowMs: Long = System.currentTimeMillis()): Boolean = withContext(Dispatchers.IO) {
         val apiKey = ElevenLabsConfig.apiKey.trim()
         if (apiKey.isBlank()) {
-            isAvailable = false
+            availabilityCache.put(ElevenLabsStatus.KEY_REJECTED, nowMs)
             return@withContext false
         }
 
@@ -39,18 +45,38 @@ object ElevenLabsUserClient {
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    isAvailable = false
+                    availabilityCache.put(statusForHttpCode(response.code), nowMs)
                     return@withContext false
                 }
                 val body = response.body?.string() ?: ""
                 val hasCredit = parseSubscriptionJson(body)
-                isAvailable = hasCredit
+                availabilityCache.put(
+                    if (hasCredit) ElevenLabsStatus.AVAILABLE else ElevenLabsStatus.QUOTA_EXHAUSTED,
+                    nowMs
+                )
                 hasCredit
             }
         } catch (_: Exception) {
-            isAvailable = false
+            // A network blip must not disable ElevenLabs for the session.
+            availabilityCache.invalidate()
             false
         }
+    }
+
+    fun markAvailable(nowMs: Long = System.currentTimeMillis()) {
+        availabilityCache.put(ElevenLabsStatus.AVAILABLE, nowMs)
+    }
+
+    fun markPermanentFailure(
+        status: ElevenLabsStatus,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        if (status == ElevenLabsStatus.AVAILABLE) return
+        availabilityCache.put(status, nowMs)
+    }
+
+    fun invalidate() {
+        availabilityCache.invalidate()
     }
 
     fun parseSubscriptionJson(jsonString: String): Boolean {
@@ -64,6 +90,14 @@ object ElevenLabsUserClient {
             val countMatch = Regex(""""character_count"\s*:\s*(\d+)""").find(jsonString)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             val limitMatch = Regex(""""character_limit"\s*:\s*(\d+)""").find(jsonString)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             limitMatch > 0 && countMatch < limitMatch
+        }
+    }
+
+    private fun statusForHttpCode(code: Int): ElevenLabsStatus {
+        return when (code) {
+            401, 403 -> ElevenLabsStatus.KEY_REJECTED
+            402 -> ElevenLabsStatus.QUOTA_EXHAUSTED
+            else -> ElevenLabsStatus.UNAVAILABLE
         }
     }
 }

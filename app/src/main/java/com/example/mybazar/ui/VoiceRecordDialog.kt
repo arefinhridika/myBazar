@@ -53,6 +53,8 @@ import java.io.File
 @Composable
 fun VoiceRecordDialog(
     onStopRecording: (file: File) -> Unit,
+    onFallbackToGoogle: () -> Unit,
+    onNoSpeech: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -82,10 +84,10 @@ fun VoiceRecordDialog(
                 }
                 is RecorderResult.NoSpeech,
                 is RecorderResult.TooShort -> {
-                    onDismiss()
+                    onNoSpeech()
                 }
                 is RecorderResult.Error -> {
-                    onDismiss()
+                    onFallbackToGoogle()
                 }
                 null -> {}
             }

@@ -192,4 +192,70 @@ class EndpointerTest {
         assertTrue("Should auto-cancel on noSpeechTimeout", ep.processFrame(false, -50f, -40f))
         assertTrue("Result should be NoSpeech", ep.getResult(File("")) is RecorderResult.NoSpeech)
     }
+
+    @Test
+    fun testForceFinishWithEnoughSpeechYieldsSpeech() {
+        endpointer.reset()
+
+        // 15 frames → Speaking(speechStart=0), 480ms captured
+        assertFalse(feedSpeech(15))
+
+        assertTrue(endpointer.forceFinish())
+        assertTrue(
+            "Enough speech should survive max-duration cutoff",
+            endpointer.getResult(File("")) is RecorderResult.Speech
+        )
+    }
+
+    @Test
+    fun testForceFinishWithShortSpeechYieldsTooShort() {
+        endpointer.reset()
+
+        // 5 frames → exactly confirms speech start, 160ms < 300ms minimum
+        assertFalse(feedSpeech(5))
+
+        assertTrue(endpointer.forceFinish())
+        assertTrue(
+            "Speech below minimum should be discarded",
+            endpointer.getResult(File("")) is RecorderResult.TooShort
+        )
+    }
+
+    @Test
+    fun testForceFinishInTrailingKeepsConfirmedSpeech() {
+        endpointer.reset()
+
+        assertFalse(feedSpeech(20))
+        assertFalse(feedSilence(3)) // Speaking → Trailing
+
+        assertTrue(endpointer.forceFinish())
+        assertTrue(
+            "Trailing speech segment should count as speech",
+            endpointer.getResult(File("")) is RecorderResult.Speech
+        )
+    }
+
+    @Test
+    fun testForceFinishInCandidateDiscards() {
+        endpointer.reset()
+
+        assertFalse(feedSpeech(3)) // Not yet confirmed
+
+        assertTrue(endpointer.forceFinish())
+        assertTrue(
+            "Unconfirmed candidate should be discarded",
+            endpointer.getResult(File("")) is RecorderResult.TooShort
+        )
+    }
+
+    @Test
+    fun testForceFinishWhileWaitingCancels() {
+        endpointer.reset()
+
+        assertTrue(endpointer.forceFinish())
+        assertTrue(
+            "Waiting session has no speech",
+            endpointer.getResult(File("")) is RecorderResult.NoSpeech
+        )
+    }
 }

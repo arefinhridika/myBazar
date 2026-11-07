@@ -1,11 +1,13 @@
 package com.example.mybazar.voice
 
+import com.example.mybazar.BuildConfig
+
 object ElevenLabsConfig {
-    // API key for ElevenLabs Scribe STT API
-    var apiKey: String = "sk_459dd177f48f78d0b7abc3e5e93f9833d59c7d304555e7af"
+    // Injected from local.properties; never hardcode the key in source.
+    val apiKey: String = BuildConfig.ELEVENLABS_API_KEY
 
     const val ENDPOINT_URL = "https://api.elevenlabs.io/v1/speech-to-text"
     const val MODEL_ID = "scribe_v1"
-    // ISO-639-1 two-letter code (bng/ISO-639-3 is rejected by the API)
+    // ISO 639-2/3 code for Bengali; Scribe rejects the non-standard "bng".
     const val LANGUAGE_CODE = "ben"
 }

@@ -171,6 +171,28 @@ class Endpointer(
         log("cancel() called, final state=${state::class.simpleName}")
     }
 
+    /**
+     * Ends the session from outside the normal hangover path (e.g. max duration).
+     * Resolves to Done when enough speech was captured, otherwise Discard.
+     */
+    fun forceFinish(): Boolean {
+        when (val s = state) {
+            is State.Speaking -> {
+                val speechMs = (frameCount - s.speechStartFrame) * msPerFrame
+                state = if (speechMs >= config.minSpeechDurationMs) State.Done else State.Discard
+            }
+            is State.Trailing -> {
+                val speechMs = (s.trailingStartFrame - s.speechStartFrame) * msPerFrame
+                state = if (speechMs >= config.minSpeechDurationMs) State.Done else State.Discard
+            }
+            is State.Candidate -> state = State.Discard
+            is State.Waiting -> state = State.Cancel
+            is State.Done, is State.Discard, is State.Cancel -> {}
+        }
+        log("forceFinish() → ${state::class.simpleName}")
+        return true
+    }
+
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private fun estimateSpeechMs(): Long {

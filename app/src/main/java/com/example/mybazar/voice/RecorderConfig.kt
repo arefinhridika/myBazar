@@ -13,6 +13,7 @@ data class RecorderConfig(
     val noiseFloorAlpha: Float = 0.02f,
     val preSpeechMs: Int = 300,          // ring-buffer size before first word
     val noSpeechTimeoutMs: Int = 7000,   // cancel if Waiting too long
+    val maxRecordingMs: Int = 30_000,    // hard cap once speech has started
     val enableNoiseSuppressor: Boolean = true,
     val enableAutomaticGainControl: Boolean = true
 )

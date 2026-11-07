@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -70,6 +71,7 @@ import com.example.mybazar.util.groupItemsByDateHeader
 import com.example.mybazar.voice.AudioRecorder
 import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.NetworkUtils
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -82,6 +84,7 @@ fun ShoppingScreen(
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val voiceScope = rememberCoroutineScope()
 
     val googleVoiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -109,16 +112,23 @@ fun ShoppingScreen(
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            val canUseElevenLabs = NetworkUtils.isNetworkAvailable(context) && ElevenLabsUserClient.isAvailable
+    val startElevenLabsOrGoogle: () -> Unit = {
+        voiceScope.launch {
+            val canUseElevenLabs = NetworkUtils.isNetworkAvailable(context) &&
+                ElevenLabsUserClient.ensureAvailable()
             if (canUseElevenLabs) {
                 viewModel.openVoiceRecordDialog()
             } else {
                 launchGoogleVoiceFallback()
             }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            startElevenLabsOrGoogle()
         } else {
             Toast.makeText(context, "মাইক্রোফোন পারমিশন প্রয়োজন", Toast.LENGTH_SHORT).show()
         }
@@ -130,14 +140,8 @@ fun ShoppingScreen(
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
 
-        val canUseElevenLabs = NetworkUtils.isNetworkAvailable(context) && ElevenLabsUserClient.isAvailable
-
         if (hasPermission) {
-            if (canUseElevenLabs) {
-                viewModel.openVoiceRecordDialog()
-            } else {
-                launchGoogleVoiceFallback()
-            }
+            startElevenLabsOrGoogle()
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -374,6 +378,15 @@ fun ShoppingScreen(
                 viewModel.processAudioFile(audioFile) {
                     launchGoogleVoiceFallback()
                 }
+            },
+            onFallbackToGoogle = {
+                viewModel.showStatusMessage("রেকর্ডার পাওয়া যায়নি — Google দিয়ে চেষ্টা করুন")
+                viewModel.dismissVoiceRecordDialog()
+                launchGoogleVoiceFallback()
+            },
+            onNoSpeech = {
+                viewModel.showStatusMessage("কিছু শোনা যায়নি, আবার চেষ্টা করুন")
+                viewModel.dismissVoiceRecordDialog()
             },
             onDismiss = {
                 @Suppress("DEPRECATION")

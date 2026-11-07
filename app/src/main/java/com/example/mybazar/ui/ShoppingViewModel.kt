@@ -14,6 +14,8 @@ import com.example.mybazar.voice.ElevenLabsConfig
 import com.example.mybazar.voice.ElevenLabsScribeClient
 import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.ParseResult
+import com.example.mybazar.voice.SttFailureClassifier
+import com.example.mybazar.voice.SttFailureKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -143,34 +145,41 @@ class ShoppingViewModel(
     fun processAudioFile(audioFile: File, onFallbackToGoogle: () -> Unit) {
         dismissVoiceRecordDialog()
         viewModelScope.launch {
-            if (ElevenLabsConfig.apiKey.isNotBlank() && ElevenLabsUserClient.isAvailable) {
-                val result = ElevenLabsScribeClient.transcribeAudioFile(audioFile)
-                if (result.isSuccess) {
-                    val transcribedText = result.getOrNull()
-                    if (!transcribedText.isNullOrBlank()) {
-                        val parsed = BanglaPriceParser.parse(transcribedText)
-                        if (parsed is ParseResult.Success) {
-                            val amountPaise = MoneyUtils.doubleTakaToPaise(parsed.taka)
-                            _internalState.update {
-                                it.copy(
-                                    draftItem = DraftItem(
-                                        rawText = transcribedText,
-                                        name = parsed.name,
-                                        amountPaise = amountPaise,
-                                        type = TransactionType.EXPENSE
-                                    ),
-                                    statusMessage = "ElevenLabs Scribe: \"$transcribedText\""
-                                )
-                            }
-                            return@launch
-                        }
-                    }
-                } else {
-                    ElevenLabsUserClient.disableForSession()
+            try {
+                if (ElevenLabsConfig.apiKey.isBlank()) {
+                    showStatusMessage("ElevenLabs কনফিগার করা নেই — Google দিয়ে চেষ্টা করুন")
+                    onFallbackToGoogle()
+                    return@launch
                 }
+
+                ElevenLabsScribeClient.transcribeAudioFile(audioFile).fold(
+                    onSuccess = { transcribedText ->
+                        if (transcribedText.isBlank()) {
+                            showStatusMessage("শব্দ বোঝা যায়নি — Google দিয়ে চেষ্টা করুন")
+                            onFallbackToGoogle()
+                        } else {
+                            ElevenLabsUserClient.markAvailable()
+                            applyRecognizedText(transcribedText, "ElevenLabs Scribe")
+                        }
+                    },
+                    onFailure = { throwable ->
+                        if (SttFailureClassifier.classify(throwable) == SttFailureKind.PERMANENT) {
+                            ElevenLabsUserClient.markPermanentFailure(
+                                SttFailureClassifier.statusForPermanent(throwable)
+                            )
+                        }
+                        showStatusMessage("ElevenLabs পাওয়া যায়নি — Google দিয়ে চেষ্টা করুন")
+                        onFallbackToGoogle()
+                    }
+                )
+            } finally {
+                if (audioFile.exists()) audioFile.delete()
             }
-            onFallbackToGoogle()
         }
+    }
+
+    fun showStatusMessage(message: String) {
+        _internalState.update { it.copy(lastDeletedItem = null, statusMessage = message) }
     }
 
     fun handleGoogleSttResult(text: String?) {
@@ -184,6 +193,10 @@ class ShoppingViewModel(
             return
         }
 
+        applyRecognizedText(text, "Google STT")
+    }
+
+    private fun applyRecognizedText(text: String, source: String) {
         val parsed = BanglaPriceParser.parse(text)
         if (parsed is ParseResult.Success) {
             val amountPaise = MoneyUtils.doubleTakaToPaise(parsed.taka)
@@ -195,7 +208,7 @@ class ShoppingViewModel(
                         amountPaise = amountPaise,
                         type = TransactionType.EXPENSE
                     ),
-                    statusMessage = "Google STT: \"$text\""
+                    statusMessage = "$source: \"$text\""
                 )
             }
         } else {
@@ -207,7 +220,7 @@ class ShoppingViewModel(
                         amountPaise = 0L,
                         type = TransactionType.EXPENSE
                     ),
-                    statusMessage = "Google STT: \"$text\" (দাম লিখুন)"
+                    statusMessage = "$source: \"$text\" (দাম লিখুন)"
                 )
             }
         }
