@@ -4,6 +4,8 @@ import android.app.Application
 import com.example.mybazar.data.ShoppingDatabase
 import com.example.mybazar.data.ShoppingRepository
 import com.example.mybazar.data.ShoppingRepositoryImpl
+import com.example.mybazar.data.SttMode
+import com.example.mybazar.data.SttPreferences
 import com.example.mybazar.data.ThemePreferences
 import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.NetworkUtils
@@ -20,6 +22,10 @@ class MyBazarApp : Application() {
         ThemePreferences(this)
     }
 
+    val sttPreferences: SttPreferences by lazy {
+        SttPreferences(this)
+    }
+
     val database: ShoppingDatabase by lazy {
         ShoppingDatabase.getDatabase(this)
     }
@@ -32,7 +38,9 @@ class MyBazarApp : Application() {
         super.onCreate()
         applicationScope.launch {
             try {
-                if (NetworkUtils.isNetworkAvailable(this@MyBazarApp)) {
+                if (sttPreferences.modeFlow.value != SttMode.GOOGLE &&
+                    NetworkUtils.isNetworkAvailable(this@MyBazarApp)
+                ) {
                     ElevenLabsUserClient.refresh()
                 }
             } catch (_: Exception) {}

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mybazar.data.SttMode
 import com.example.mybazar.ui.components.EmptyStateView
 import com.example.mybazar.ui.components.FilteredEmptyState
 import com.example.mybazar.ui.components.HeaderTotalCard
@@ -71,6 +73,8 @@ import com.example.mybazar.util.groupItemsByDateHeader
 import com.example.mybazar.voice.AudioRecorder
 import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.NetworkUtils
+import com.example.mybazar.voice.VoiceInputRoute
+import com.example.mybazar.voice.VoiceInputRouter
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -80,6 +84,7 @@ fun ShoppingScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val appTheme by viewModel.appThemeFlow.collectAsStateWithLifecycle()
+    val sttMode by viewModel.sttModeFlow.collectAsStateWithLifecycle(SttMode.AUTO)
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -112,14 +117,15 @@ fun ShoppingScreen(
         }
     }
 
-    val startElevenLabsOrGoogle: () -> Unit = {
+    val startVoiceCapture: () -> Unit = {
         voiceScope.launch {
-            val canUseElevenLabs = NetworkUtils.isNetworkAvailable(context) &&
+            val elevenLabsUsable = sttMode == SttMode.AUTO &&
+                NetworkUtils.isNetworkAvailable(context) &&
                 ElevenLabsUserClient.ensureAvailable()
-            if (canUseElevenLabs) {
-                viewModel.openVoiceRecordDialog()
-            } else {
-                launchGoogleVoiceFallback()
+
+            when (VoiceInputRouter.route(sttMode, elevenLabsUsable)) {
+                VoiceInputRoute.ELEVENLABS -> viewModel.openVoiceRecordDialog()
+                VoiceInputRoute.GOOGLE -> launchGoogleVoiceFallback()
             }
         }
     }
@@ -128,7 +134,7 @@ fun ShoppingScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted) {
-            startElevenLabsOrGoogle()
+            startVoiceCapture()
         } else {
             Toast.makeText(context, "মাইক্রোফোন পারমিশন প্রয়োজন", Toast.LENGTH_SHORT).show()
         }
@@ -141,7 +147,7 @@ fun ShoppingScreen(
         ) == PackageManager.PERMISSION_GRANTED
 
         if (hasPermission) {
-            startElevenLabsOrGoogle()
+            startVoiceCapture()
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -203,6 +209,16 @@ fun ShoppingScreen(
                                     )
                                 },
                                 onClick = { viewModel.openThemeDialog() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("ভয়েস সেটিংস") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.RecordVoiceOver,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = { viewModel.openSttDialog() }
                             )
                         }
                     }
@@ -375,14 +391,21 @@ fun ShoppingScreen(
         VoiceRecordDialog(
             onStopRecording = { audioFile ->
                 viewModel.dismissVoiceRecordDialog()
-                viewModel.processAudioFile(audioFile) {
-                    launchGoogleVoiceFallback()
-                }
+                viewModel.processAudioFile(
+                    audioFile = audioFile,
+                    googleFallbackAllowed = VoiceInputRouter.allowsGoogleFallback(sttMode),
+                    onFallbackToGoogle = { launchGoogleVoiceFallback() }
+                )
             },
-            onFallbackToGoogle = {
-                viewModel.showStatusMessage("রেকর্ডার পাওয়া যায়নি — Google দিয়ে চেষ্টা করুন")
+            onRecorderError = {
                 viewModel.dismissVoiceRecordDialog()
-                launchGoogleVoiceFallback()
+                if (VoiceInputRouter.allowsGoogleFallback(sttMode)) {
+                    viewModel.showStatusMessage("রেকর্ডার পাওয়া যায়নি — Google দিয়ে চেষ্টা করুন")
+                    launchGoogleVoiceFallback()
+                } else {
+                    viewModel.showStatusMessage("রেকর্ডার পাওয়া যায়নি — হাতে লিখে যোগ করুন")
+                    viewModel.openManualAddDialog()
+                }
             },
             onNoSpeech = {
                 viewModel.showStatusMessage("কিছু শোনা যায়নি, আবার চেষ্টা করুন")
@@ -422,6 +445,14 @@ fun ShoppingScreen(
             currentTheme = appTheme,
             onThemeSelected = { theme -> viewModel.setAppTheme(theme) },
             onDismiss = { viewModel.closeThemeDialog() }
+        )
+    }
+
+    if (uiState.showSttDialog) {
+        SttSelectionDialog(
+            currentMode = sttMode,
+            onModeSelected = { mode -> viewModel.setSttMode(mode) },
+            onDismiss = { viewModel.closeSttDialog() }
         )
     }
 }

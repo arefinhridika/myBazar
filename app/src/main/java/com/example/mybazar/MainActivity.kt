@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: ShoppingViewModel by viewModels {
         val app = application as MyBazarApp
-        ShoppingViewModelFactory(app.repository, app.themePreferences)
+        ShoppingViewModelFactory(app.repository, app.themePreferences, app.sttPreferences)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

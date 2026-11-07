@@ -53,7 +53,7 @@ import java.io.File
 @Composable
 fun VoiceRecordDialog(
     onStopRecording: (file: File) -> Unit,
-    onFallbackToGoogle: () -> Unit,
+    onRecorderError: () -> Unit,
     onNoSpeech: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -87,7 +87,7 @@ fun VoiceRecordDialog(
                     onNoSpeech()
                 }
                 is RecorderResult.Error -> {
-                    onFallbackToGoogle()
+                    onRecorderError()
                 }
                 null -> {}
             }

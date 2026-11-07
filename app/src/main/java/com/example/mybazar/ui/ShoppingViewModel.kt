@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.mybazar.data.AppTheme
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.ShoppingRepository
+import com.example.mybazar.data.SttMode
+import com.example.mybazar.data.SttPreferences
 import com.example.mybazar.data.ThemePreferences
 import com.example.mybazar.data.TransactionType
 import com.example.mybazar.util.MoneyUtils
@@ -37,7 +39,8 @@ private data class DbData(
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShoppingViewModel(
     private val repository: ShoppingRepository,
-    private val themePreferences: ThemePreferences
+    private val themePreferences: ThemePreferences,
+    private val sttPreferences: SttPreferences
 ) : ViewModel() {
 
     private val selectedMonthFlow = MutableStateFlow<YearMonth?>(null)
@@ -88,6 +91,7 @@ class ShoppingViewModel(
     )
 
     val appThemeFlow: StateFlow<AppTheme> = themePreferences.themeFlow
+    val sttModeFlow: StateFlow<SttMode> = sttPreferences.modeFlow
 
     fun selectMonth(month: YearMonth?) {
         selectedMonthFlow.value = month
@@ -134,6 +138,19 @@ class ShoppingViewModel(
         closeThemeDialog()
     }
 
+    fun openSttDialog() {
+        _internalState.update { it.copy(showMoreMenu = false, showSttDialog = true) }
+    }
+
+    fun closeSttDialog() {
+        _internalState.update { it.copy(showSttDialog = false) }
+    }
+
+    fun setSttMode(mode: SttMode) {
+        sttPreferences.setMode(mode)
+        closeSttDialog()
+    }
+
     fun openVoiceRecordDialog() {
         _internalState.update { it.copy(showVoiceRecordDialog = true) }
     }
@@ -142,21 +159,31 @@ class ShoppingViewModel(
         _internalState.update { it.copy(showVoiceRecordDialog = false) }
     }
 
-    fun processAudioFile(audioFile: File, onFallbackToGoogle: () -> Unit) {
+    fun processAudioFile(
+        audioFile: File,
+        googleFallbackAllowed: Boolean,
+        onFallbackToGoogle: () -> Unit
+    ) {
         dismissVoiceRecordDialog()
         viewModelScope.launch {
             try {
                 if (ElevenLabsConfig.apiKey.isBlank()) {
-                    showStatusMessage("ElevenLabs কনফিগার করা নেই — Google দিয়ে চেষ্টা করুন")
-                    onFallbackToGoogle()
+                    handleTranscriptionFailure(
+                        reason = "ElevenLabs কনফিগার করা নেই",
+                        googleFallbackAllowed = googleFallbackAllowed,
+                        onFallbackToGoogle = onFallbackToGoogle
+                    )
                     return@launch
                 }
 
                 ElevenLabsScribeClient.transcribeAudioFile(audioFile).fold(
                     onSuccess = { transcribedText ->
                         if (transcribedText.isBlank()) {
-                            showStatusMessage("শব্দ বোঝা যায়নি — Google দিয়ে চেষ্টা করুন")
-                            onFallbackToGoogle()
+                            handleTranscriptionFailure(
+                                reason = "শব্দ বোঝা যায়নি",
+                                googleFallbackAllowed = googleFallbackAllowed,
+                                onFallbackToGoogle = onFallbackToGoogle
+                            )
                         } else {
                             ElevenLabsUserClient.markAvailable()
                             applyRecognizedText(transcribedText, "ElevenLabs Scribe")
@@ -168,12 +195,34 @@ class ShoppingViewModel(
                                 SttFailureClassifier.statusForPermanent(throwable)
                             )
                         }
-                        showStatusMessage("ElevenLabs পাওয়া যায়নি — Google দিয়ে চেষ্টা করুন")
-                        onFallbackToGoogle()
+                        handleTranscriptionFailure(
+                            reason = "ElevenLabs দিয়ে শব্দ বোঝা যায়নি",
+                            googleFallbackAllowed = googleFallbackAllowed,
+                            onFallbackToGoogle = onFallbackToGoogle
+                        )
                     }
                 )
             } finally {
                 if (audioFile.exists()) audioFile.delete()
+            }
+        }
+    }
+
+    private fun handleTranscriptionFailure(
+        reason: String,
+        googleFallbackAllowed: Boolean,
+        onFallbackToGoogle: () -> Unit
+    ) {
+        if (googleFallbackAllowed) {
+            showStatusMessage("$reason — Google দিয়ে চেষ্টা করুন")
+            onFallbackToGoogle()
+        } else {
+            _internalState.update {
+                it.copy(
+                    lastDeletedItem = null,
+                    statusMessage = "$reason — হাতে লিখে যোগ করুন",
+                    showManualAddDialog = true
+                )
             }
         }
     }

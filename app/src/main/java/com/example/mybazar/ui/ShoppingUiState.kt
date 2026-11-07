@@ -29,6 +29,7 @@ data class ShoppingUiState(
     val showManualAddDialog: Boolean = false,
     val showVoiceRecordDialog: Boolean = false,
     val showThemeDialog: Boolean = false,
+    val showSttDialog: Boolean = false,
     val showMoreMenu: Boolean = false,
     val selectedMonth: YearMonth? = null, // null = all time
     val selectedFilter: TransactionFilter = TransactionFilter.ALL,
