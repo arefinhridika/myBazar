@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 
 class WavWriter(
     private val context: Context,
@@ -18,10 +19,15 @@ class WavWriter(
     fun start(): File {
         val cacheDir = context.cacheDir
         wavFile = File(cacheDir, "recording_${System.currentTimeMillis()}.wav")
-        outputStream = FileOutputStream(wavFile)
-
-        // Write placeholder header (44 bytes)
-        outputStream?.write(ByteArray(44))
+        val out = FileOutputStream(wavFile)
+        try {
+            // Write placeholder header (44 bytes)
+            out.write(ByteArray(44))
+        } catch (e: IOException) {
+            out.close()
+            throw e
+        }
+        outputStream = out
 
         dataLength = 0
         closed = false
@@ -59,9 +65,8 @@ class WavWriter(
 
     private fun updateHeader() {
         if (!::wavFile.isInitialized || !wavFile.exists()) return
-        val fileData = wavFile.readBytes()
-        if (fileData.size < 44) return
-        val totalLength = fileData.size
+        val totalLength = wavFile.length()
+        if (totalLength < 44L) return
 
         val header = ByteArray(44)
 
@@ -72,7 +77,7 @@ class WavWriter(
         header[3] = 'F'.code.toByte()
 
         // File size - 8
-        val fileSize = totalLength - 8
+        val fileSize = (totalLength - 8L).toInt()
         header[4] = (fileSize and 0xFF).toByte()
         header[5] = ((fileSize shr 8) and 0xFF).toByte()
         header[6] = ((fileSize shr 16) and 0xFF).toByte()
@@ -138,10 +143,10 @@ class WavWriter(
         header[42] = ((dataSize shr 16) and 0xFF).toByte()
         header[43] = ((dataSize shr 24) and 0xFF).toByte()
 
-        // Rewrite the file with correct header
-        FileOutputStream(wavFile).use { fos ->
-            fos.write(header)
-            fos.write(fileData, 44, fileData.size - 44)
+        // Patch only the 44-byte header in place without loading the whole file into memory.
+        RandomAccessFile(wavFile, "rw").use { raf ->
+            raf.seek(0L)
+            raf.write(header)
         }
     }
 

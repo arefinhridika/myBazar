@@ -19,9 +19,11 @@ class NoiseFloorTracker(private val alpha: Float = 0.02f) {
     fun getNoiseFloorDb(): Float = noiseFloorDb
 
     private fun calculateDbfs(frame: ShortArray): Float {
+        if (frame.isEmpty()) return -60f
         var sum = 0.0
         for (sample in frame) {
-            sum += sample * sample
+            val s = sample.toDouble()
+            sum += s * s
         }
         val rms = sqrt(sum / frame.size)
         return if (rms > 0) {

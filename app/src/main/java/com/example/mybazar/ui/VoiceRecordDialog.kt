@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.mybazar.voice.RecorderResult
-import com.example.mybazar.voice.RecorderState
 import com.example.mybazar.voice.VoiceRecorderSession
 import kotlinx.coroutines.flow.collectLatest
 import java.io.File
@@ -61,6 +61,10 @@ fun VoiceRecordDialog(
     val recorderSession = remember { VoiceRecorderSession(context) }
     var liveRms by remember { mutableFloatStateOf(0f) }
     var isSpeech by remember { mutableStateOf(false) }
+
+    val currentOnStopRecording by rememberUpdatedState(onStopRecording)
+    val currentOnRecorderError by rememberUpdatedState(onRecorderError)
+    val currentOnNoSpeech by rememberUpdatedState(onNoSpeech)
 
     LaunchedEffect(Unit) {
         recorderSession.start()
@@ -80,14 +84,14 @@ fun VoiceRecordDialog(
         recorderSession.resultFlow.collectLatest { result ->
             when (result) {
                 is RecorderResult.Speech -> {
-                    onStopRecording(result.wavFile)
+                    currentOnStopRecording(result.wavFile)
                 }
                 is RecorderResult.NoSpeech,
                 is RecorderResult.TooShort -> {
-                    onNoSpeech()
+                    currentOnNoSpeech()
                 }
                 is RecorderResult.Error -> {
-                    onRecorderError()
+                    currentOnRecorderError()
                 }
                 null -> {}
             }

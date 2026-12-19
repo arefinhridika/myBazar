@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,8 +65,7 @@ fun MonthSelectorAndFilters(
                 ) {
                     IconButton(
                         onClick = onPreviousMonth,
-                        enabled = canGoPrevious,
-                        modifier = Modifier.size(36.dp)
+                        enabled = canGoPrevious
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
@@ -78,6 +78,7 @@ fun MonthSelectorAndFilters(
                     Box(
                         modifier = Modifier
                             .width(150.dp)
+                            .heightIn(min = 48.dp)
                             .clickable(onClick = onMonthClick)
                             .padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
@@ -94,8 +95,7 @@ fun MonthSelectorAndFilters(
 
                     IconButton(
                         onClick = onNextMonth,
-                        enabled = canGoNext,
-                        modifier = Modifier.size(36.dp)
+                        enabled = canGoNext
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,

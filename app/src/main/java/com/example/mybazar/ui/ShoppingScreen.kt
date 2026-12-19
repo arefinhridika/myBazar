@@ -50,8 +50,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -117,15 +119,24 @@ fun ShoppingScreen(
         }
     }
 
-    val startVoiceCapture: () -> Unit = {
-        voiceScope.launch {
-            val elevenLabsUsable = sttMode == SttMode.AUTO &&
-                NetworkUtils.isNetworkAvailable(context) &&
-                ElevenLabsUserClient.ensureAvailable()
+    var isCheckingVoice by remember { mutableStateOf(false) }
 
-            when (VoiceInputRouter.route(sttMode, elevenLabsUsable)) {
-                VoiceInputRoute.ELEVENLABS -> viewModel.openVoiceRecordDialog()
-                VoiceInputRoute.GOOGLE -> launchGoogleVoiceFallback()
+    val startVoiceCapture: () -> Unit = {
+        if (!isCheckingVoice) {
+            isCheckingVoice = true
+            voiceScope.launch {
+                try {
+                    val elevenLabsUsable = sttMode == SttMode.AUTO &&
+                        NetworkUtils.isNetworkAvailable(context) &&
+                        ElevenLabsUserClient.ensureAvailable()
+
+                    when (VoiceInputRouter.route(sttMode, elevenLabsUsable)) {
+                        VoiceInputRoute.ELEVENLABS -> viewModel.openVoiceRecordDialog()
+                        VoiceInputRoute.GOOGLE -> launchGoogleVoiceFallback()
+                    }
+                } finally {
+                    isCheckingVoice = false
+                }
             }
         }
     }
@@ -318,6 +329,7 @@ fun ShoppingScreen(
                 }
 
                 when {
+                    uiState.isLoading -> Unit
                     uiState.selectedMonth == null && uiState.items.isEmpty() -> {
                         item(key = "empty_state_all") {
                             EmptyStateView()

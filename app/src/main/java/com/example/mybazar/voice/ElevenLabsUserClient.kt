@@ -1,5 +1,6 @@
 package com.example.mybazar.voice
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -56,6 +57,8 @@ object ElevenLabsUserClient {
                 )
                 hasCredit
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             // A network blip must not disable ElevenLabs for the session.
             availabilityCache.invalidate()

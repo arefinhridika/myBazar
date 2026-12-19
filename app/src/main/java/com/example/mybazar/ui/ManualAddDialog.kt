@@ -78,7 +78,7 @@ fun ManualAddDialog(
                     value = takaText,
                     onValueChange = { takaText = it },
                     label = { Text("টাকা / পরিমাণ (Taka)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

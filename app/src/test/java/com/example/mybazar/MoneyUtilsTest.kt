@@ -14,6 +14,8 @@ class MoneyUtilsTest {
         assertEquals(12050L, MoneyUtils.parseTakaToPaise("১২০.৫০"))
         assertEquals(2990000000L, MoneyUtils.parseTakaToPaise("২৯৯০0000"))
         assertEquals(12000000L, MoneyUtils.parseTakaToPaise("১,২০,০০০"))
+        assertEquals(0L, MoneyUtils.parseTakaToPaise("9999999999999999999999"))
+        assertEquals(0L, MoneyUtils.parseTakaToPaise("-50"))
     }
 
     @Test

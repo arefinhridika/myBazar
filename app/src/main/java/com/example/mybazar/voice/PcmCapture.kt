@@ -15,6 +15,7 @@ class PcmCapture(
     private val config: RecorderConfig
 ) {
     private var audioRecord: AudioRecord? = null
+    private var captureThread: Thread? = null
     private var noiseSuppressor: NoiseSuppressor? = null
     private var automaticGainControl: AutomaticGainControl? = null
     @Volatile
@@ -61,7 +62,7 @@ class PcmCapture(
             recorder.startRecording()
             isRecording = true
 
-            Thread {
+            captureThread = Thread {
                 val buffer = ShortArray(config.frameSize)
                 while (isRecording) {
                     val read = try {
@@ -83,7 +84,10 @@ class PcmCapture(
             }
             true
         } catch (_: Exception) {
-            releaseResources()
+            isRecording = false
+            releaseResources(audioRecord)
+            audioRecord = null
+            captureThread = null
             false
         }
     }
@@ -91,14 +95,25 @@ class PcmCapture(
     @Synchronized
     fun stop() {
         val recorder = audioRecord
-        if (!isRecording && recorder == null) return
+        val thread = captureThread
+        if (!isRecording && recorder == null && thread == null) return
         isRecording = false
         audioRecord = null
+        captureThread = null
         try {
             recorder?.stop()
         } catch (_: Exception) {
         }
-        releaseResources()
+        // Wait briefly for the capture loop to exit before releasing native handles,
+        // unless stop() was invoked from inside the capture thread itself.
+        if (thread != null && thread !== Thread.currentThread()) {
+            try {
+                thread.join(500L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+        releaseResources(recorder)
     }
 
     private fun attachEffects(sessionId: Int) {
@@ -116,7 +131,7 @@ class PcmCapture(
         }
     }
 
-    private fun releaseResources() {
+    private fun releaseResources(recorder: AudioRecord?) {
         try {
             noiseSuppressor?.release()
         } catch (_: Exception) {
@@ -128,16 +143,17 @@ class PcmCapture(
         }
         automaticGainControl = null
         try {
-            audioRecord?.release()
+            recorder?.release()
         } catch (_: Exception) {
         }
-        audioRecord = null
     }
 
     private fun calculateLevel(frame: ShortArray): Float {
+        if (frame.isEmpty()) return 0f
         var sum = 0.0
         for (sample in frame) {
-            sum += sample * sample
+            val s = sample.toDouble()
+            sum += s * s
         }
         val rms = sqrt(sum / frame.size)
         return (rms / 32768.0).toFloat()

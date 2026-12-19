@@ -235,6 +235,7 @@ class ShoppingViewModel(
         if (text.isNullOrBlank()) {
             _internalState.update {
                 it.copy(
+                    lastDeletedItem = null,
                     statusMessage = "ভয়েস শোনা যায়নি, অনুগ্রহ করে হাতে লিখুন",
                     showManualAddDialog = true
                 )
@@ -281,18 +282,26 @@ class ShoppingViewModel(
     }
 
     fun confirmSave(name: String, amountPaise: Long, type: TransactionType) {
-        if (name.isBlank() || amountPaise <= 0L) return
+        val trimmedName = name.trim()
+        if (trimmedName.isBlank() || amountPaise <= 0L) return
+
+        // Close dialogs immediately so rapid double-taps cannot insert duplicates.
+        _internalState.update {
+            it.copy(
+                draftItem = null,
+                showManualAddDialog = false,
+                lastDeletedItem = null
+            )
+        }
 
         viewModelScope.launch {
-            repository.addItem(name = name.trim(), amountPaise = amountPaise, type = type)
+            repository.addItem(name = trimmedName, amountPaise = amountPaise, type = type)
             val takaString = MoneyUtils.formatAmount(amountPaise)
             val label = if (type == TransactionType.INCOME) "জমা" else "খরচ"
             _internalState.update {
                 it.copy(
-                    draftItem = null,
-                    showManualAddDialog = false,
                     lastDeletedItem = null,
-                    statusMessage = "\"${name.trim()}\" $takaString ($label) যোগ করা হয়েছে"
+                    statusMessage = "\"$trimmedName\" $takaString ($label) যোগ করা হয়েছে"
                 )
             }
         }
@@ -365,6 +374,7 @@ class ShoppingViewModel(
 
     fun undoDelete() {
         val deleted = _internalState.value.lastDeletedItem ?: return
+        _internalState.update { it.copy(lastDeletedItem = null) }
         viewModelScope.launch {
             repository.restoreItem(deleted)
             _internalState.update {

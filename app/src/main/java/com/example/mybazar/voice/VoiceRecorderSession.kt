@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.log10
 import kotlin.math.sqrt
 
@@ -23,8 +24,7 @@ class VoiceRecorderSession(
     private val scope = CoroutineScope(Dispatchers.Default)
     private var levelJob: Job? = null
 
-    @Volatile
-    private var stopped = false
+    private val stopped = AtomicBoolean(false)
 
     @Volatile
     private var sessionJob: Job? = null
@@ -36,7 +36,8 @@ class VoiceRecorderSession(
     private val endpointer = Endpointer(config)
 
     // Ring buffer for pre-speech audio (so the first syllable isn't clipped)
-    private val preSpeechFrames = config.preSpeechMs / ((config.frameSize * 1000) / config.sampleRate) + 2
+    private val frameDurationMs = ((config.frameSize * 1000) / config.sampleRate).coerceAtLeast(1)
+    private val preSpeechFrames = config.preSpeechMs / frameDurationMs + 2
     private val ringBuffer = ArrayDeque<ShortArray>(preSpeechFrames)
     private var speechStarted = false  // true once Candidate → Speaking confirmed
 
@@ -59,7 +60,7 @@ class VoiceRecorderSession(
     fun start() {
         if (sessionJob != null) return
 
-        stopped = false
+        stopped.set(false)
         speechStarted = false
         ringBuffer.clear()
         endpointer.reset()
@@ -82,8 +83,9 @@ class VoiceRecorderSession(
             val file = writer.start()
 
             synchronized(this) {
-                if (stopped) {
+                if (stopped.get()) {
                     writer.close()
+                    detector.close()
                     file.delete()
                     return
                 }
@@ -103,11 +105,14 @@ class VoiceRecorderSession(
                 processFrame(frame)
             }
 
-            if (stopped) {
-                // stop() ran while the microphone was starting; release it here.
-                levelJob?.cancel()
-                levelJob = null
+            if (stopped.get()) {
+                // stop() ran while the microphone was starting; release everything here.
                 capture.stop()
+                cleanup()
+                synchronized(this) {
+                    wavFile?.delete()
+                    wavFile = null
+                }
                 return
             }
 
@@ -126,14 +131,17 @@ class VoiceRecorderSession(
      * Does NOT cancel the endpointer — reads the result as-is.
      */
     private fun finishNaturally() {
-        if (stopped) return
-        stopped = true
+        if (!stopped.compareAndSet(false, true)) return
 
         sessionJob?.cancel()
         sessionJob = null
         cleanup()
 
-        val file = wavFile
+        val file = synchronized(this) {
+            val current = wavFile
+            wavFile = null
+            current
+        }
         val result = endpointer.getResult(file ?: File(""))
         _resultFlow.value = result
         _stateFlow.value = RecorderState.Done
@@ -145,7 +153,6 @@ class VoiceRecorderSession(
         if (result !is RecorderResult.Speech) {
             file?.delete()
         }
-        wavFile = null
     }
 
     /**
@@ -153,15 +160,16 @@ class VoiceRecorderSession(
      * A user cancel is silent: no result is emitted so the caller does not fall back.
      */
     fun stop() {
-        if (stopped) return
-        stopped = true
+        if (!stopped.compareAndSet(false, true)) return
 
         sessionJob?.cancel()
         sessionJob = null
         cleanup()
 
-        wavFile?.delete()
-        wavFile = null
+        synchronized(this) {
+            wavFile?.delete()
+            wavFile = null
+        }
         _stateFlow.value = RecorderState.Done
 
         if (BuildConfig.DEBUG) {
@@ -170,15 +178,16 @@ class VoiceRecorderSession(
     }
 
     private fun fail(reason: String) {
-        if (stopped) return
-        stopped = true
+        if (!stopped.compareAndSet(false, true)) return
 
         sessionJob?.cancel()
         sessionJob = null
         cleanup()
 
-        wavFile?.delete()
-        wavFile = null
+        synchronized(this) {
+            wavFile?.delete()
+            wavFile = null
+        }
 
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "Recorder error: $reason")
@@ -203,17 +212,22 @@ class VoiceRecorderSession(
     }
 
     private fun processFrame(frame: ShortArray) {
-        if (stopped) return
+        if (stopped.get() || frame.isEmpty()) return
         val detector = speechDetector ?: return
         val writer = wavWriter ?: return
 
         // Work on a copy so the ring buffer holds independent data
         val frameCopy = frame.copyOf()
 
-        val isSpeech = try {
-            detector.isSpeech(frame)
-        } catch (_: Exception) {
-            return
+        // Silero VAD expects exact frameSize samples; treat short/partial frames as non-speech.
+        val isSpeech = if (frame.size == config.frameSize) {
+            try {
+                detector.isSpeech(frame)
+            } catch (_: Exception) {
+                false
+            }
+        } else {
+            false
         }
         val levelDb = calculateDbfs(frame)
         val noiseFloorDb = noiseFloorTracker.update(frame, isSpeech)
@@ -272,9 +286,11 @@ class VoiceRecorderSession(
     }
 
     private fun calculateDbfs(frame: ShortArray): Float {
+        if (frame.isEmpty()) return -60f
         var sum = 0.0
         for (sample in frame) {
-            sum += sample * sample
+            val s = sample.toDouble()
+            sum += s * s
         }
         val rms = sqrt(sum / frame.size)
         return if (rms > 0) 20 * log10(rms / 32768.0).toFloat() else -60f

@@ -34,11 +34,14 @@ object MoneyUtils {
         val cleanText = normalizeBanglaDigits(text).replace(",", "").trim()
         if (cleanText.isBlank()) return 0L
         return try {
-            BigDecimal(cleanText)
+            val paise = BigDecimal(cleanText)
                 .movePointRight(2)
                 .setScale(0, RoundingMode.HALF_UP)
-                .toLong()
+                .longValueExact()
+            if (paise > 0L) paise else 0L
         } catch (_: NumberFormatException) {
+            0L
+        } catch (_: ArithmeticException) {
             0L
         }
     }

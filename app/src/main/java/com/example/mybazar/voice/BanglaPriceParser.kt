@@ -180,8 +180,7 @@ object BanglaPriceParser {
             }
         }
 
-        val finalValue = if (bestNumber != null && bestScore >= -500_000L) bestNumber else 0.0
-        var finalEndIdx = bestEndIdx
+        var finalValue = if (bestNumber != null && bestScore >= -500_000L) bestNumber else 0.0
         val consumedExtra = mutableSetOf<Int>()
 
         if (finalValue > 0.0 && currencyIndex != -1 && currencyIndex + 1 < tokens.size) {
@@ -191,7 +190,7 @@ object BanglaPriceParser {
                 if (paisaNumberTokens.isNotEmpty()) {
                     val paisaNumber = evaluateExpressionSegment(paisaNumberTokens)
                     if (paisaNumber != null && paisaNumber >= 0.0 && paisaNumber < 100.0) {
-                        finalEndIdx = paisaIdx
+                        finalValue += paisaNumber / 100.0
                         for (k in currencyIndex + 1..paisaIdx) consumedExtra.add(k)
                     }
                 }
@@ -200,7 +199,7 @@ object BanglaPriceParser {
 
         val priceAndCurrencyIndices = mutableSetOf<Int>()
         if (bestStartIdx != -1 && bestEndIdx != -1 && finalValue > 0.0) {
-            for (k in bestStartIdx..finalEndIdx) priceAndCurrencyIndices.add(k)
+            for (k in bestStartIdx..bestEndIdx) priceAndCurrencyIndices.add(k)
         }
         priceAndCurrencyIndices.addAll(consumedExtra)
         if (currencyIndex != -1) priceAndCurrencyIndices.add(currencyIndex)

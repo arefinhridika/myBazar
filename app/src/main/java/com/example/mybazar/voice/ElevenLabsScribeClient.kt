@@ -1,5 +1,6 @@
 package com.example.mybazar.voice
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -62,6 +63,8 @@ object ElevenLabsScribeClient {
                     Result.failure(IllegalStateException("Empty transcription returned from ElevenLabs API"))
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

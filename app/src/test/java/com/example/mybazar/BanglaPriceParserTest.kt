@@ -91,4 +91,13 @@ class BanglaPriceParserTest {
         assertEquals("চাল", success.name)
         assertEquals(0.0, success.taka, 0.01)
     }
+
+    @Test
+    fun parse_takaAndPaisa() {
+        val result = BanglaPriceParser.parse("চাল ৫০ টাকা ৫০ পয়সা")
+        assertTrue(result is ParseResult.Success)
+        val success = result as ParseResult.Success
+        assertEquals("চাল", success.name)
+        assertEquals(50.50, success.taka, 0.01)
+    }
 }
