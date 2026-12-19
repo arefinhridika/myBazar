@@ -10,6 +10,16 @@ class WavWriter(
     private val context: Context,
     private val sampleRate: Int = 16000
 ) {
+    companion object {
+        fun clearWavCache(context: Context) {
+            try {
+                context.cacheDir
+                    .listFiles { _, name -> name.startsWith("recording_") && name.endsWith(".wav") }
+                    ?.forEach { it.delete() }
+            } catch (_: Exception) {}
+        }
+    }
+
     private var outputStream: FileOutputStream? = null
     private var dataLength: Int = 0
     private var closed: Boolean = true

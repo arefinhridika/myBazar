@@ -89,11 +89,11 @@ import com.example.mybazar.ui.components.emptyTransactionMessage
 import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.ReportExporter
 import com.example.mybazar.util.groupItemsByDateHeader
-import com.example.mybazar.voice.AudioRecorder
 import com.example.mybazar.voice.ElevenLabsUserClient
 import com.example.mybazar.voice.NetworkUtils
 import com.example.mybazar.voice.VoiceInputRoute
 import com.example.mybazar.voice.VoiceInputRouter
+import com.example.mybazar.voice.WavWriter
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
@@ -566,8 +566,7 @@ fun ShoppingScreen(
                 viewModel.dismissVoiceRecordDialog()
             },
             onDismiss = {
-                @Suppress("DEPRECATION")
-                AudioRecorder.clearWavCache(context)
+                WavWriter.clearWavCache(context)
                 viewModel.dismissVoiceRecordDialog()
             }
         )
