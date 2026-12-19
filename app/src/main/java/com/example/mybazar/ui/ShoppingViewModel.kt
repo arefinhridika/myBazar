@@ -420,8 +420,7 @@ class ShoppingViewModel(
                         rawText = text,
                         name = parsed.name,
                         amountPaise = amountPaise,
-                        type = parsed.type,
-                        autoDetectedIncome = parsed.type == TransactionType.INCOME
+                        type = TransactionType.EXPENSE
                     ),
                     statusMessage = "$source: \"$text\""
                 )

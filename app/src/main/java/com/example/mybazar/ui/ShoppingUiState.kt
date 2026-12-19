@@ -20,8 +20,7 @@ data class DraftItem(
     val rawText: String,
     val name: String,
     val amountPaise: Long,
-    val type: TransactionType = TransactionType.EXPENSE,
-    val autoDetectedIncome: Boolean = false
+    val type: TransactionType = TransactionType.EXPENSE
 ) {
     val taka: Double get() = amountPaise / 100.0
 }

@@ -94,6 +94,7 @@ data class AppStrings(
     val lastSyncedPrefix: String,
     val neverSynced: String,
     val signInCancelled: String,
+    val signInReauthFailed: String,
     val signInFailed: String,
     val syncSuccess: (uploaded: Int, downloaded: Int) -> String,
     val syncFailed: String,
@@ -114,7 +115,6 @@ data class AppStrings(
     val summaryHeader: (period: String) -> String,
     val summaryLine: (date: String, type: String, name: String, amount: String) -> String,
     val summaryNetLabel: String,
-    val autoDetectedIncomeBadge: String,
     val offlineLocalNote: String,
     val deleteAccountLocalSafe: String
 )
@@ -141,7 +141,7 @@ val BengaliStrings = AppStrings(
     manualAddDesc = "হাতে যোগ করুন",
     recordButton = "রেকর্ড করুন",
     emptyTitle = "কোনো হিসাব পাওয়া যায়নি",
-    emptySubtitle = "নিচের \"রেকর্ড করুন\" বাটনে চেপে মুখে বলুন:\n\"চাল ৫ কেজি ৫০০ টাকা\" বা \"বেতন ২৫০০০ টাকা\"",
+    emptySubtitle = "নিচের \"রেকর্ড করুন\" বাটনে চেপে মুখে বলুন:\n\"চাল ৫ কেজি ৫০০ টাকা\"",
     undo = "ফিরিয়ে আনুন",
     save = "সংরক্ষণ করুন",
     add = "যোগ করুন",
@@ -166,7 +166,7 @@ val BengaliStrings = AppStrings(
     languageDialogTitle = "ভাষা নির্বাচন করুন",
     listening = "শুনছি...",
     speakNow = "বলুন...",
-    voicePrompt = "বলুন: জিনিসের নাম ও টাকা\nযেমন: \"চাল ৫ কেজি ৫০০ টাকা\" বা \"বেতন ২৫০০০ টাকা\"",
+    voicePrompt = "বলুন: জিনিসের নাম ও টাকা\nযেমন: \"চাল ৫ কেজি ৫০০ টাকা\"",
     googleVoicePrompt = "বলুন: জিনিসের নাম ও টাকা (যেমন: চাল ৫ কেজি ৫০০ টাকা)",
     googleVoiceUnavailable = "গুগল ভয়েস সার্ভিস পাওয়া যায়নি",
     micPermissionRequired = "মাইক্রোফোন অনুমতি প্রয়োজন",
@@ -206,6 +206,7 @@ val BengaliStrings = AppStrings(
     lastSyncedPrefix = "সর্বশেষ সিঙ্ক:",
     neverSynced = "এখনও সিঙ্ক হয়নি",
     signInCancelled = "সাইন ইন বাতিল করা হয়েছে",
+    signInReauthFailed = "গুগল অ্যাকাউন্ট যাচাই ব্যর্থ হয়েছে (কোড ১৬)। অ্যাপের SHA-1 ফিঙ্গারপ্রিন্ট বা গুগল প্লে সার্ভিস পরীক্ষা করুন।",
     signInFailed = "সাইন ইন করা যায়নি",
     syncSuccess = { up, down ->
         "সিঙ্ক সম্পন্ন: ${MoneyUtils.toBanglaDigits(up.toString())}টি আপলোড, ${MoneyUtils.toBanglaDigits(down.toString())}টি ডাউনলোড"
@@ -246,7 +247,6 @@ val BengaliStrings = AppStrings(
     summaryHeader = { period -> "আমার বাজার — হিসাব সারাংশ ($period)" },
     summaryLine = { date, type, name, amount -> "• $date | $type | $name: $amount" },
     summaryNetLabel = "অবশিষ্ট ব্যালেন্স",
-    autoDetectedIncomeBadge = "ভয়েস থেকে জমা হিসেবে শনাক্ত",
     offlineLocalNote = "ইন্টারনেট না থাকলেও সব হিসাব ফোনে নিরাপদে সংরক্ষিত থাকে।",
     deleteAccountLocalSafe = "সাইন আউট করলে আপনার ফোনের হিসাব মুছে যাবে না।"
 )
@@ -273,7 +273,7 @@ val EnglishStrings = AppStrings(
     manualAddDesc = "Add manually",
     recordButton = "Record",
     emptyTitle = "No entries yet",
-    emptySubtitle = "Tap \"Record\" below and speak:\n\"Rice 5 kg 500 taka\" or \"Salary 25000 taka\"",
+    emptySubtitle = "Tap \"Record\" below and speak:\n\"Rice 5 kg 500 taka\"",
     undo = "Undo",
     save = "Save",
     add = "Add",
@@ -298,7 +298,7 @@ val EnglishStrings = AppStrings(
     languageDialogTitle = "Choose Language",
     listening = "Listening...",
     speakNow = "Speak...",
-    voicePrompt = "Say item name and amount\ne.g. \"Rice 5 kg 500 taka\" or \"Salary 25000 taka\"",
+    voicePrompt = "Say item name and amount\ne.g. \"Rice 5 kg 500 taka\"",
     googleVoicePrompt = "Say item name and amount (e.g. Rice 5 kg 500 taka)",
     googleVoiceUnavailable = "Google Voice service is unavailable",
     micPermissionRequired = "Microphone permission is required",
@@ -338,6 +338,7 @@ val EnglishStrings = AppStrings(
     lastSyncedPrefix = "Last synced:",
     neverSynced = "Not synced yet",
     signInCancelled = "Sign-in cancelled",
+    signInReauthFailed = "Google account verification failed (error 16). Check the app's SHA-1 fingerprint, OAuth test user list, or Google Play Services.",
     signInFailed = "Sign-in failed",
     syncSuccess = { up, down -> "Sync complete: $up uploaded, $down downloaded" },
     syncFailed = "Sync failed, please try again later",
@@ -376,7 +377,6 @@ val EnglishStrings = AppStrings(
     summaryHeader = { period -> "My Bazar — Summary ($period)" },
     summaryLine = { date, type, name, amount -> "• $date | $type | $name: $amount" },
     summaryNetLabel = "Net Balance",
-    autoDetectedIncomeBadge = "Auto-detected as income from voice",
     offlineLocalNote = "Your records stay saved locally even when offline.",
     deleteAccountLocalSafe = "Signing out will not delete your local records."
 )

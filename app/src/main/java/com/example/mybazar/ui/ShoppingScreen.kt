@@ -636,6 +636,9 @@ fun ShoppingScreen(
                                 is GoogleSignInResult.Cancelled -> {
                                     viewModel.showStatusMessage(strings.signInCancelled)
                                 }
+                                is GoogleSignInResult.ReauthFailed -> {
+                                    viewModel.showStatusMessage(strings.signInReauthFailed)
+                                }
                                 is GoogleSignInResult.Error -> {
                                     viewModel.showStatusMessage(
                                         result.message?.takeIf { it.isNotBlank() }

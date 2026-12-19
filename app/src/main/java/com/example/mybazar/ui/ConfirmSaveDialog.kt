@@ -7,13 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,7 +24,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.mybazar.data.TransactionType
-import com.example.mybazar.ui.theme.LocalFinanceColors
 import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.MoneyUtils
 
@@ -38,7 +35,6 @@ fun ConfirmSaveDialog(
 ) {
     val strings = LocalAppStrings.current
     val lang = strings.language
-    val financeColors = LocalFinanceColors.current
 
     var name by remember(draftItem) { mutableStateOf(draftItem.name) }
     var selectedType by remember(draftItem) { mutableStateOf(draftItem.type) }
@@ -65,21 +61,6 @@ fun ConfirmSaveDialog(
                         color = MaterialTheme.colorScheme.outline
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                }
-
-                if (draftItem.autoDetectedIncome) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = financeColors.incomeContainer,
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    ) {
-                        Text(
-                            text = strings.autoDetectedIncomeBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = financeColors.onIncomeContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
                 }
 
                 Text(

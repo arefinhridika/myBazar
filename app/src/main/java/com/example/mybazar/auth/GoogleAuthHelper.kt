@@ -47,6 +47,7 @@ fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 sealed interface GoogleSignInResult {
     data class Success(val user: FirebaseUser) : GoogleSignInResult
     data object Cancelled : GoogleSignInResult
+    data class ReauthFailed(val message: String?) : GoogleSignInResult
     data class Error(val message: String?) : GoogleSignInResult
 }
 
@@ -86,7 +87,7 @@ object GoogleAuthHelper {
         } catch (_: NoCredentialException) {
             false
         } catch (e: GetCredentialCancellationException) {
-            Log.w(TAG, "Auto sign-in cancelled", e)
+            Log.w(TAG, "Auto sign-in cancelled or failed: ${e.message}", e)
             false
         } catch (e: CancellationException) {
             throw e
@@ -125,8 +126,13 @@ object GoogleAuthHelper {
                 GoogleSignInResult.Error("Unexpected credential type")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w(TAG, "Google Sign-In cancelled by user", e)
-            GoogleSignInResult.Cancelled
+            val msg = e.message.orEmpty()
+            Log.w(TAG, "Google Sign-In cancelled or dismissed: $msg", e)
+            if (msg.contains("[16]") || msg.contains("reauth", ignoreCase = true)) {
+                GoogleSignInResult.ReauthFailed(msg)
+            } else {
+                GoogleSignInResult.Cancelled
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: GetCredentialException) {

@@ -114,11 +114,6 @@ object BanglaPriceParser {
     private val decimalWords = setOf("দশমিক", "দসমিক", "পয়েন্ট", "point", ".")
     private val paisaWords = setOf("পয়সা", "পয়সা", "পয়সার", "পয়সায়", "পইসা", "paisa", "poisha", "poisa")
     private val currencyWords = setOf("টাকা", "টেকা", "টাকার", "টাকায়", "টাকায়", "টাকাতে", "টাকাটা", "taka", "takas", "tk", "টাক", "টাকাগুলো")
-    private val incomeKeywords = setOf(
-        "জমা", "বেতন", "আয়", "আয়", "পেলাম", "পাওয়া", "পাওয়া", "রিফান্ড", "বোনাস", "উপহার", "লাভ",
-        "income", "salary", "received", "deposit", "refund", "bonus", "earned", "cashback"
-    )
-    private val genericIncomeTriggers = setOf("জমা", "deposit", "income", "received")
 
     private enum class TokenType { TEXT, NUMBER, UNIT, CURRENCY }
 
@@ -215,26 +210,14 @@ object BanglaPriceParser {
         priceAndCurrencyIndices.addAll(consumedExtra)
         if (currencyIndex != -1) priceAndCurrencyIndices.add(currencyIndex)
 
-        val detectedType = if (tokens.any { incomeKeywords.contains(it.text) }) {
-            TransactionType.INCOME
-        } else {
-            TransactionType.EXPENSE
-        }
-
         val nameTokens = tokens.filterIndexed { idx, _ -> !priceAndCurrencyIndices.contains(idx) }
-        val nonTriggerNameTokens = if (detectedType == TransactionType.INCOME) {
-            val filtered = nameTokens.filterNot { genericIncomeTriggers.contains(it.text) }
-            if (filtered.isNotEmpty()) filtered else nameTokens
-        } else {
-            nameTokens
-        }
-        val cleanName = cleanItemName(nonTriggerNameTokens.joinToString(" ") { it.rawText })
+        val cleanName = cleanItemName(nameTokens.joinToString(" ") { it.rawText })
 
         return ParseResult.Success(
             name = cleanName,
             taka = finalValue,
             rawText = rawText,
-            type = detectedType
+            type = TransactionType.EXPENSE
         )
     }
 

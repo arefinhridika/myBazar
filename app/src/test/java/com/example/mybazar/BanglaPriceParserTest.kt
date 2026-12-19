@@ -102,25 +102,26 @@ class BanglaPriceParserTest {
     }
 
     @Test
-    fun parse_incomeKeywordsDetected() {
+    fun parse_incomeKeywordsDefaultToExpense() {
         val salary = BanglaPriceParser.parse("বেতন ২৫০০০ টাকা")
         assertTrue(salary is ParseResult.Success)
         salary as ParseResult.Success
-        assertEquals(com.example.mybazar.data.TransactionType.INCOME, salary.type)
+        assertEquals(com.example.mybazar.data.TransactionType.EXPENSE, salary.type)
         assertEquals("বেতন", salary.name)
         assertEquals(25000.0, salary.taka, 0.01)
 
         val deposit = BanglaPriceParser.parse("জমা টিউশন ৫০০০ টাকা")
         assertTrue(deposit is ParseResult.Success)
         deposit as ParseResult.Success
-        assertEquals(com.example.mybazar.data.TransactionType.INCOME, deposit.type)
-        assertEquals("টিউশন", deposit.name)
+        assertEquals(com.example.mybazar.data.TransactionType.EXPENSE, deposit.type)
+        assertEquals("জমা টিউশন", deposit.name)
         assertEquals(5000.0, deposit.taka, 0.01)
 
         val englishRefund = BanglaPriceParser.parse("Refund 300 taka")
         assertTrue(englishRefund is ParseResult.Success)
         englishRefund as ParseResult.Success
-        assertEquals(com.example.mybazar.data.TransactionType.INCOME, englishRefund.type)
+        assertEquals(com.example.mybazar.data.TransactionType.EXPENSE, englishRefund.type)
+        assertEquals("refund", englishRefund.name.lowercase())
         assertEquals(300.0, englishRefund.taka, 0.01)
 
         val rentExpense = BanglaPriceParser.parse("বাসা ভাড়া ১৫০০০ টাকা")
