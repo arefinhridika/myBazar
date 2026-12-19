@@ -7,7 +7,7 @@ object ElevenLabsConfig {
 
     // Injected from AI Studio Secrets (.env / .env.example); never hardcode the key in source.
     val apiKey: String = BuildConfig.ELEVENLABS_API_KEY.let {
-        if (it.isBlank() || it == PLACEHOLDER_KEY) "" else it
+        if (it.isBlank() || (it == PLACEHOLDER_KEY)) "" else it
     }
 
     const val ENDPOINT_URL = "https://api.elevenlabs.io/v1/speech-to-text"
