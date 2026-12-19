@@ -18,6 +18,9 @@ interface ShoppingRepository {
         timestamp: Long = System.currentTimeMillis()
     ): Long
 
+    suspend fun getAllItemsOnce(): List<ShoppingItem>
+    suspend fun getByCloudId(cloudId: String): ShoppingItem?
+    suspend fun getItemById(id: Long): ShoppingItem?
     suspend fun restoreItem(item: ShoppingItem): Long
     suspend fun updateItem(item: ShoppingItem)
     suspend fun deleteItem(item: ShoppingItem)
@@ -42,6 +45,18 @@ class ShoppingRepositoryImpl(
             val item = ShoppingItem(name = name, amountPaise = amountPaise, type = type, timestamp = timestamp)
             dao.insertItem(item)
         }
+    }
+
+    override suspend fun getAllItemsOnce(): List<ShoppingItem> {
+        return withContext(ioDispatcher) { dao.getAllItemsOnce() }
+    }
+
+    override suspend fun getByCloudId(cloudId: String): ShoppingItem? {
+        return withContext(ioDispatcher) { dao.getByCloudId(cloudId) }
+    }
+
+    override suspend fun getItemById(id: Long): ShoppingItem? {
+        return withContext(ioDispatcher) { dao.getItemById(id) }
     }
 
     override suspend fun restoreItem(item: ShoppingItem): Long {

@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ShoppingItem::class], version = 3, exportSchema = true)
+@Database(entities = [ShoppingItem::class], version = 4, exportSchema = true)
 abstract class ShoppingDatabase : RoomDatabase() {
 
     abstract fun shoppingDao(): ShoppingDao
@@ -35,6 +35,13 @@ abstract class ShoppingDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_items_timestamp ON shopping_items(timestamp)")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE shopping_items ADD COLUMN cloudId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE shopping_items ADD COLUMN updatedAtMs INTEGER NOT NULL DEFAULT 0")
             }
         }
 
@@ -85,6 +92,7 @@ abstract class ShoppingDatabase : RoomDatabase() {
                     .addMigrations(
                         MIGRATION_1_2,
                         MIGRATION_2_3,
+                        MIGRATION_3_4,
                         MIGRATION_3_1,
                         MIGRATION_3_2,
                         MIGRATION_2_1

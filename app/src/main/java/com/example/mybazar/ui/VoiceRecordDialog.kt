@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.voice.RecorderResult
 import com.example.mybazar.voice.VoiceRecorderSession
 import kotlinx.coroutines.flow.collectLatest
@@ -58,6 +59,7 @@ fun VoiceRecordDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val recorderSession = remember { VoiceRecorderSession(context) }
     var liveRms by remember { mutableFloatStateOf(0f) }
     var isSpeech by remember { mutableStateOf(false) }
@@ -134,7 +136,7 @@ fun VoiceRecordDialog(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = if (isSpeech) "শুনছি... (Listening)" else "বলুন... (Speak)",
+                    text = if (isSpeech) strings.listening else strings.speakNow,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -167,7 +169,7 @@ fun VoiceRecordDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Mic,
-                            contentDescription = "Listening",
+                            contentDescription = strings.listening,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(38.dp)
                         )
@@ -199,7 +201,7 @@ fun VoiceRecordDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = "বলুন: জিনিসের নাম ও টাকা\n(যেমন: চাল ৫ কেজি ৫০০ টাকা)",
+                    text = strings.voicePrompt,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -214,7 +216,7 @@ fun VoiceRecordDialog(
                     }
                 ) {
                     Text(
-                        text = "বাতিল (Cancel)",
+                        text = strings.cancel,
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.SemiBold
                     )

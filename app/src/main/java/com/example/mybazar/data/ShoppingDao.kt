@@ -37,6 +37,15 @@ interface ShoppingDao {
     @Query("DELETE FROM shopping_items WHERE id = :id")
     suspend fun deleteItemById(id: Long)
 
+    @Query("SELECT * FROM shopping_items ORDER BY timestamp DESC")
+    suspend fun getAllItemsOnce(): List<ShoppingItem>
+
+    @Query("SELECT * FROM shopping_items WHERE cloudId = :cloudId LIMIT 1")
+    suspend fun getByCloudId(cloudId: String): ShoppingItem?
+
+    @Query("SELECT * FROM shopping_items WHERE id = :id LIMIT 1")
+    suspend fun getItemById(id: Long): ShoppingItem?
+
     @Query("DELETE FROM shopping_items")
     suspend fun deleteAll()
 }

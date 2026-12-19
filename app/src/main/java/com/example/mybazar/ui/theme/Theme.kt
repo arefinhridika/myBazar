@@ -14,7 +14,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.example.mybazar.data.AppLanguage
 import com.example.mybazar.data.AppTheme
+import com.example.mybazar.util.LocalAppStrings
+import com.example.mybazar.util.stringsFor
 
 private val DarkColorScheme = darkColorScheme(
     primary = GreenDarkPrimary,
@@ -31,6 +34,7 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun MyBazarTheme(
     appTheme: AppTheme = AppTheme.SYSTEM,
+    appLanguage: AppLanguage = AppLanguage.BENGALI,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
@@ -61,8 +65,12 @@ fun MyBazarTheme(
     }
 
     val financeColors = if (darkTheme) DarkFinanceColors else LightFinanceColors
+    val appStrings = stringsFor(appLanguage)
 
-    CompositionLocalProvider(LocalFinanceColors provides financeColors) {
+    CompositionLocalProvider(
+        LocalFinanceColors provides financeColors,
+        LocalAppStrings provides appStrings
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             content = content

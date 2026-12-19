@@ -20,10 +20,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mybazar.ui.TransactionFilter
+import com.example.mybazar.util.AppStrings
+import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.YearMonth
 
 @Composable
 fun EmptyStateView() {
+    val strings = LocalAppStrings.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -42,14 +45,14 @@ fun EmptyStateView() {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "কোন হিসাব পাওয়া যায়নি",
+                text = strings.emptyTitle,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "নিচের \"রেকর্ড করুন\" বাটনে চেপে মুখে বলুন:\n\"চাল ৫ কেজি ৫০০ টাকা\" বা \"ডাল ৫০ টাকা\"",
+                text = strings.emptySubtitle,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
@@ -75,11 +78,15 @@ fun FilteredEmptyState(message: String) {
     }
 }
 
-fun emptyTransactionMessage(selectedMonth: YearMonth?, filter: TransactionFilter): String = when {
-    selectedMonth != null && filter == TransactionFilter.INCOME -> "এই মাসে কোনো জমা নেই"
-    selectedMonth != null && filter == TransactionFilter.EXPENSE -> "এই মাসে কোনো খরচ নেই"
-    selectedMonth != null -> "এই মাসে কোনো হিসাব নেই"
-    filter == TransactionFilter.INCOME -> "কোনো জমা নেই"
-    filter == TransactionFilter.EXPENSE -> "কোনো খরচ নেই"
-    else -> "কোনো হিসাব পাওয়া যায়নি"
+fun emptyTransactionMessage(
+    selectedMonth: YearMonth?,
+    filter: TransactionFilter,
+    strings: AppStrings
+): String = when {
+    selectedMonth != null && filter == TransactionFilter.INCOME -> strings.noMonthIncome
+    selectedMonth != null && filter == TransactionFilter.EXPENSE -> strings.noMonthExpense
+    selectedMonth != null -> strings.noMonthEntries
+    filter == TransactionFilter.INCOME -> strings.noIncome
+    filter == TransactionFilter.EXPENSE -> strings.noExpense
+    else -> strings.noEntries
 }

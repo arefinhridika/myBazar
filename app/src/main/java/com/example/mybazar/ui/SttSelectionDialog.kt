@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mybazar.data.SttMode
+import com.example.mybazar.util.LocalAppStrings
 
 @Composable
 fun SttSelectionDialog(
@@ -28,11 +29,12 @@ fun SttSelectionDialog(
     onModeSelected: (SttMode) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "ভয়েস টেক্সট সেটিংস (STT)",
+                text = strings.sttDialogTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -62,12 +64,12 @@ fun SttSelectionDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = mode.displayName,
+                                text = strings.sttModeName(mode),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = mode.description,
+                                text = strings.sttModeDesc(mode),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -78,7 +80,7 @@ fun SttSelectionDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "ঠিক আছে")
+                Text(text = strings.ok)
             }
         },
         shape = RoundedCornerShape(16.dp)

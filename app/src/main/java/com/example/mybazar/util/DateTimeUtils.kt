@@ -1,5 +1,6 @@
 package com.example.mybazar.util
 
+import com.example.mybazar.data.AppLanguage
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -10,8 +11,11 @@ object DateTimeUtils {
 
     private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
     private val BN_LOCALE: Locale = Locale.forLanguageTag("bn-BD")
-    private val FULL_DATE_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
+    private val FULL_DATE_FORMAT_BN = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue() = SimpleDateFormat("d MMMM yyyy", BN_LOCALE)
+    }
+    private val FULL_DATE_FORMAT_EN = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue() = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH)
     }
 
     /**
@@ -68,10 +72,17 @@ object DateTimeUtils {
 
     fun formatFullDate(
         timestamp: Long,
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = TimeZone.getDefault(),
+        language: AppLanguage = AppLanguage.BENGALI
     ): String {
-        val format = FULL_DATE_FORMAT.get()!!
-        format.timeZone = timeZone
-        return MoneyUtils.toBanglaDigits(format.format(Date(timestamp)))
+        return if (language == AppLanguage.BENGALI) {
+            val format = FULL_DATE_FORMAT_BN.get()!!
+            format.timeZone = timeZone
+            MoneyUtils.toBanglaDigits(format.format(Date(timestamp)))
+        } else {
+            val format = FULL_DATE_FORMAT_EN.get()!!
+            format.timeZone = timeZone
+            format.format(Date(timestamp))
+        }
     }
 }

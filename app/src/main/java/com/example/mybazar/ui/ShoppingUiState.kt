@@ -5,6 +5,11 @@ import com.example.mybazar.data.TimestampBounds
 import com.example.mybazar.data.TransactionType
 import com.example.mybazar.util.YearMonth
 
+enum class AppTab {
+    HOME,
+    INSIGHTS
+}
+
 enum class TransactionFilter {
     ALL,
     INCOME,
@@ -15,13 +20,16 @@ data class DraftItem(
     val rawText: String,
     val name: String,
     val amountPaise: Long,
-    val type: TransactionType = TransactionType.EXPENSE
+    val type: TransactionType = TransactionType.EXPENSE,
+    val autoDetectedIncome: Boolean = false
 ) {
     val taka: Double get() = amountPaise / 100.0
 }
 
 data class ShoppingUiState(
+    val currentTab: AppTab = AppTab.HOME,
     val items: List<ShoppingItem> = emptyList(),
+    val allItems: List<ShoppingItem> = emptyList(),
     val totalIncomePaise: Long = 0L,
     val totalExpensePaise: Long = 0L,
     val isLoading: Boolean = false,
@@ -30,7 +38,11 @@ data class ShoppingUiState(
     val showVoiceRecordDialog: Boolean = false,
     val showThemeDialog: Boolean = false,
     val showSttDialog: Boolean = false,
+    val showLanguageDialog: Boolean = false,
+    val showCloudSyncDialog: Boolean = false,
     val showMoreMenu: Boolean = false,
+    val isSyncing: Boolean = false,
+    val lastSyncedAtMs: Long? = null,
     val selectedMonth: YearMonth? = null, // null = all time
     val selectedFilter: TransactionFilter = TransactionFilter.ALL,
     val availableMonths: List<YearMonth?> = listOf(null),

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mybazar.data.AppTheme
+import com.example.mybazar.util.LocalAppStrings
 
 @Composable
 fun ThemeSelectionDialog(
@@ -28,11 +29,12 @@ fun ThemeSelectionDialog(
     onThemeSelected: (AppTheme) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "থিম নির্বাচন করুন (Theme)",
+                text = strings.themeDialogTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -61,7 +63,7 @@ fun ThemeSelectionDialog(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = theme.displayName,
+                            text = strings.themeName(theme),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -71,7 +73,7 @@ fun ThemeSelectionDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "ঠিক আছে")
+                Text(text = strings.ok)
             }
         },
         shape = RoundedCornerShape(16.dp)

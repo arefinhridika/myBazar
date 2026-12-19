@@ -100,4 +100,33 @@ class BanglaPriceParserTest {
         assertEquals("চাল", success.name)
         assertEquals(50.50, success.taka, 0.01)
     }
+
+    @Test
+    fun parse_incomeKeywordsDetected() {
+        val salary = BanglaPriceParser.parse("বেতন ২৫০০০ টাকা")
+        assertTrue(salary is ParseResult.Success)
+        salary as ParseResult.Success
+        assertEquals(com.example.mybazar.data.TransactionType.INCOME, salary.type)
+        assertEquals("বেতন", salary.name)
+        assertEquals(25000.0, salary.taka, 0.01)
+
+        val deposit = BanglaPriceParser.parse("জমা টিউশন ৫০০০ টাকা")
+        assertTrue(deposit is ParseResult.Success)
+        deposit as ParseResult.Success
+        assertEquals(com.example.mybazar.data.TransactionType.INCOME, deposit.type)
+        assertEquals("টিউশন", deposit.name)
+        assertEquals(5000.0, deposit.taka, 0.01)
+
+        val englishRefund = BanglaPriceParser.parse("Refund 300 taka")
+        assertTrue(englishRefund is ParseResult.Success)
+        englishRefund as ParseResult.Success
+        assertEquals(com.example.mybazar.data.TransactionType.INCOME, englishRefund.type)
+        assertEquals(300.0, englishRefund.taka, 0.01)
+
+        val rentExpense = BanglaPriceParser.parse("বাসা ভাড়া ১৫০০০ টাকা")
+        assertTrue(rentExpense is ParseResult.Success)
+        rentExpense as ParseResult.Success
+        assertEquals(com.example.mybazar.data.TransactionType.EXPENSE, rentExpense.type)
+        assertEquals(15000.0, rentExpense.taka, 0.01)
+    }
 }

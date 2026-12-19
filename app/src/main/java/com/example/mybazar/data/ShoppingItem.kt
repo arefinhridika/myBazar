@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 enum class TransactionType {
     EXPENSE, // খরচ
@@ -23,7 +24,11 @@ data class ShoppingItem(
     val amountPaise: Long,
     @ColumnInfo(name = "type")
     val type: TransactionType = TransactionType.EXPENSE,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "cloudId", defaultValue = "")
+    val cloudId: String = UUID.randomUUID().toString(),
+    @ColumnInfo(name = "updatedAtMs", defaultValue = "0")
+    val updatedAtMs: Long = System.currentTimeMillis()
 ) {
     @get:Ignore
     val taka: Double

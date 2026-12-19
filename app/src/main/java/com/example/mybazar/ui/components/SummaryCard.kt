@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mybazar.ui.theme.LocalFinanceColors
+import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.MoneyUtils
 
 @Composable
@@ -41,6 +42,8 @@ fun HeaderTotalCard(
     itemCount: Int
 ) {
     val financeColors = LocalFinanceColors.current
+    val strings = LocalAppStrings.current
+    val lang = strings.language
     val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     val netBalanceColor = when {
@@ -48,22 +51,23 @@ fun HeaderTotalCard(
         netBalancePaise < 0 -> financeColors.expense
         else -> neutralColor
     }
-    val netParts = remember(netBalancePaise) { MoneyUtils.formatAmountParts(netBalancePaise) }
+    val zeroText = remember(lang) { MoneyUtils.formatAmount(0L, language = lang) }
+    val netParts = remember(netBalancePaise, lang) { MoneyUtils.formatAmountParts(netBalancePaise, language = lang) }
     val netBalanceText = if (netBalancePaise == 0L) {
-        "৳ ০"
+        zeroText
     } else {
         val sign = if (netBalancePaise > 0) "+ " else "- "
         sign + netParts.first
     }
     val decPart = netParts.second
 
-    val incomeText = remember(totalIncomePaise) {
-        if (totalIncomePaise == 0L) "৳ ০" else "+ " + MoneyUtils.formatAmount(totalIncomePaise)
+    val incomeText = remember(totalIncomePaise, lang) {
+        if (totalIncomePaise == 0L) zeroText else "+ " + MoneyUtils.formatAmount(totalIncomePaise, language = lang)
     }
     val incomeColor = if (totalIncomePaise == 0L) neutralColor else financeColors.income
 
-    val expenseText = remember(totalExpensePaise) {
-        if (totalExpensePaise == 0L) "৳ ০" else "- " + MoneyUtils.formatAmount(totalExpensePaise)
+    val expenseText = remember(totalExpensePaise, lang) {
+        if (totalExpensePaise == 0L) zeroText else "- " + MoneyUtils.formatAmount(totalExpensePaise, language = lang)
     }
     val expenseColor = if (totalExpensePaise == 0L) neutralColor else financeColors.expense
 
@@ -84,7 +88,7 @@ fun HeaderTotalCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "অবশিষ্ট ব্যালেন্স",
+                text = strings.balanceLabel,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -117,7 +121,7 @@ fun HeaderTotalCard(
             Spacer(modifier = Modifier.height(2.dp))
 
             Text(
-                text = MoneyUtils.toBanglaDigits("$itemCount টি হিসাব"),
+                text = strings.countLabel(itemCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
@@ -147,7 +151,7 @@ fun HeaderTotalCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SouthWest,
-                                contentDescription = "জমা",
+                                contentDescription = strings.income,
                                 tint = incomeColor,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -155,7 +159,7 @@ fun HeaderTotalCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "মোট জমা",
+                                text = strings.totalIncome,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = incomeColor,
                                 maxLines = 1
@@ -192,7 +196,7 @@ fun HeaderTotalCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.NorthEast,
-                                contentDescription = "খরচ",
+                                contentDescription = strings.expense,
                                 tint = expenseColor,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -200,7 +204,7 @@ fun HeaderTotalCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "মোট খরচ",
+                                text = strings.totalExpense,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = expenseColor,
                                 maxLines = 1

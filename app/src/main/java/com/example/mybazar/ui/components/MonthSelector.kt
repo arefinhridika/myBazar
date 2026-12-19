@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mybazar.ui.TransactionFilter
 import com.example.mybazar.ui.theme.LocalFinanceColors
+import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.YearMonth
 
 @Composable
@@ -43,6 +44,7 @@ fun MonthSelectorAndFilters(
     onFilterSelected: (TransactionFilter) -> Unit
 ) {
     val financeColors = LocalFinanceColors.current
+    val strings = LocalAppStrings.current
 
     Column(
         modifier = Modifier
@@ -69,7 +71,7 @@ fun MonthSelectorAndFilters(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronLeft,
-                            contentDescription = "পূর্ববর্তী মাস",
+                            contentDescription = strings.prevMonth,
                             tint = if (canGoPrevious) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -84,7 +86,7 @@ fun MonthSelectorAndFilters(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = selectedMonth?.displayName ?: "সব সময়",
+                            text = selectedMonth?.displayNameFor(strings.language) ?: strings.allTime,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -99,7 +101,7 @@ fun MonthSelectorAndFilters(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "পরবর্তী মাস",
+                            contentDescription = strings.nextMonth,
                             tint = if (canGoNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -116,7 +118,7 @@ fun MonthSelectorAndFilters(
             FilterChip(
                 selected = selectedFilter == TransactionFilter.ALL,
                 onClick = { onFilterSelected(TransactionFilter.ALL) },
-                label = { Text("সব") },
+                label = { Text(strings.all) },
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = selectedFilter == TransactionFilter.ALL,
@@ -131,7 +133,7 @@ fun MonthSelectorAndFilters(
             FilterChip(
                 selected = selectedFilter == TransactionFilter.INCOME,
                 onClick = { onFilterSelected(TransactionFilter.INCOME) },
-                label = { Text("জমা") },
+                label = { Text(strings.income) },
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = selectedFilter == TransactionFilter.INCOME,
@@ -146,7 +148,7 @@ fun MonthSelectorAndFilters(
             FilterChip(
                 selected = selectedFilter == TransactionFilter.EXPENSE,
                 onClick = { onFilterSelected(TransactionFilter.EXPENSE) },
-                label = { Text("খরচ") },
+                label = { Text(strings.expense) },
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = selectedFilter == TransactionFilter.EXPENSE,

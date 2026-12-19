@@ -37,12 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.TransactionType
 import com.example.mybazar.util.DateTimeUtils
+import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.MoneyUtils
 import java.util.Calendar
 
@@ -53,9 +55,12 @@ fun EditTransactionDialog(
     onConfirm: (name: String, amountPaise: Long, type: TransactionType, timestamp: Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val lang = strings.language
+
     var name by remember(item) { mutableStateOf(item.name) }
     var selectedType by remember(item) { mutableStateOf(item.type) }
-    var takaText by remember(item) { mutableStateOf(MoneyUtils.formatPaiseToTakaPlain(item.amountPaise)) }
+    var takaText by remember(item) { mutableStateOf(MoneyUtils.formatPaiseToTakaPlain(item.amountPaise, lang)) }
     var timestamp by remember(item) { mutableLongStateOf(item.timestamp) }
 
     var showDatePicker by remember { mutableStateOf(false) }
@@ -73,7 +78,7 @@ fun EditTransactionDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "হিসাব সম্পাদনা করুন (Edit Entry)",
+                text = strings.editEntryTitle,
                 style = MaterialTheme.typography.titleMedium
             )
         },
@@ -84,7 +89,7 @@ fun EditTransactionDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "এন্ট্রির ধরন (Entry Type):",
+                    text = strings.entryTypeLabel,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -95,12 +100,12 @@ fun EditTransactionDialog(
                     FilterChip(
                         selected = selectedType == TransactionType.EXPENSE,
                         onClick = { selectedType = TransactionType.EXPENSE },
-                        label = { Text("খরচ (Expense)") }
+                        label = { Text(strings.expense) }
                     )
                     FilterChip(
                         selected = selectedType == TransactionType.INCOME,
                         onClick = { selectedType = TransactionType.INCOME },
-                        label = { Text("জমা (Income)") }
+                        label = { Text(strings.income) }
                     )
                 }
 
@@ -109,7 +114,7 @@ fun EditTransactionDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("বিবরণ / নাম (Item Name)") },
+                    label = { Text(strings.itemNameLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -119,7 +124,7 @@ fun EditTransactionDialog(
                 OutlinedTextField(
                     value = takaText,
                     onValueChange = { takaText = it },
-                    label = { Text("টাকা / পরিমাণ (Taka)") },
+                    label = { Text(strings.amountLabel) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -143,7 +148,7 @@ fun EditTransactionDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = DateTimeUtils.formatFullDate(timestamp),
+                            text = DateTimeUtils.formatFullDate(timestamp, language = lang),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -160,7 +165,7 @@ fun EditTransactionDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = MoneyUtils.formatTime(timestamp),
+                            text = MoneyUtils.formatTime(timestamp, lang),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -171,14 +176,15 @@ fun EditTransactionDialog(
         confirmButton = {
             TextButton(
                 enabled = isFormValid,
-                onClick = { onConfirm(name, parsedPaise, selectedType, timestamp) }
+                onClick = { onConfirm(name, parsedPaise, selectedType, timestamp) },
+                modifier = Modifier.testTag("edit_save_button")
             ) {
-                Text("সংরক্ষণ করুন (Save)")
+                Text(strings.save)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("বাতিল (Cancel)")
+                Text(strings.cancel)
             }
         }
     )
@@ -198,12 +204,12 @@ fun EditTransactionDialog(
                         showDatePicker = false
                     }
                 ) {
-                    Text("ঠিক আছে")
+                    Text(strings.ok)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("বাতিল")
+                    Text(strings.cancel)
                 }
             }
         ) {
@@ -219,7 +225,7 @@ fun EditTransactionDialog(
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
-            title = { Text("সময় নির্বাচন করুন") },
+            title = { Text(strings.selectTimeTitle) },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -239,12 +245,12 @@ fun EditTransactionDialog(
                         showTimePicker = false
                     }
                 ) {
-                    Text("ঠিক আছে")
+                    Text(strings.ok)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) {
-                    Text("বাতিল")
+                    Text(strings.cancel)
                 }
             }
         )

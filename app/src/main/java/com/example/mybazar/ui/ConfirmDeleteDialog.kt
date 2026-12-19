@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.TransactionType
 import com.example.mybazar.ui.theme.LocalFinanceColors
+import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.MoneyUtils
 
 @Composable
@@ -27,17 +28,19 @@ fun ConfirmDeleteDialog(
     onDismiss: () -> Unit
 ) {
     val financeColors = LocalFinanceColors.current
+    val strings = LocalAppStrings.current
+    val lang = strings.language
     val isIncome = item.type == TransactionType.INCOME
-    val amountText = remember(item.amountPaise, isIncome) {
+    val amountText = remember(item.amountPaise, isIncome, lang) {
         val sign = if (isIncome) "+ " else "- "
-        sign + MoneyUtils.formatAmount(item.amountPaise)
+        sign + MoneyUtils.formatAmount(item.amountPaise, language = lang)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "হিসাবটি মুছে ফেলবেন?",
+                text = strings.deleteConfirmTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -59,7 +62,7 @@ fun ConfirmDeleteDialog(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "মুছে ফেলার পর চাইলে সাথে সাথে ফিরিয়ে আনতে পারবেন।",
+                    text = strings.deleteConfirmHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -72,12 +75,12 @@ fun ConfirmDeleteDialog(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
-                Text("মুছে ফেলুন")
+                Text(strings.delete)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("বাতিল")
+                Text(strings.cancel)
             }
         },
         shape = RoundedCornerShape(16.dp)

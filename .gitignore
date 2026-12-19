@@ -70,6 +70,7 @@ local.properties
 captures/
 *.hprof
 *.log
+*-debug.log
 *.trace
 *.pcap
 

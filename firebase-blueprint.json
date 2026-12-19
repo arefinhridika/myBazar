@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "Transaction": {
+      "description": "A user-owned income or expense entry synced from local Room storage",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user (immutable)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Transaction title or item description (1..200 characters)"
+        },
+        "amountPaise": {
+          "type": "integer",
+          "description": "Positive monetary amount in paise (1..100000000000)"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["EXPENSE", "INCOME"],
+          "description": "Whether the transaction is an expense or income"
+        },
+        "timestampMs": {
+          "type": "integer",
+          "description": "Transaction occurrence time in Unix milliseconds (> 0)"
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Server creation timestamp (immutable)"
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "amountPaise",
+        "type",
+        "timestampMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": {
+        "$ref": "#/entities/Transaction"
+      },
+      "description": "Private per-user grocery and expense transactions"
+    }
+  }
+}

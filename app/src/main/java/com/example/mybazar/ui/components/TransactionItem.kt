@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mybazar.data.ShoppingItem
 import com.example.mybazar.data.TransactionType
 import com.example.mybazar.ui.theme.LocalFinanceColors
+import com.example.mybazar.util.LocalAppStrings
 import com.example.mybazar.util.MoneyUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,7 +82,7 @@ fun SwipeToDeleteTransaction(
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "মুছে ফেলুন",
+                    contentDescription = LocalAppStrings.current.delete,
                     tint = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
@@ -104,14 +105,16 @@ fun ShoppingItemCard(
     onDeleteClick: () -> Unit
 ) {
     val financeColors = LocalFinanceColors.current
+    val strings = LocalAppStrings.current
+    val lang = strings.language
     val isIncome = item.type == TransactionType.INCOME
-    val timeString = remember(item.timestamp) { MoneyUtils.formatTime(item.timestamp) }
+    val timeString = remember(item.timestamp, lang) { MoneyUtils.formatTime(item.timestamp, lang) }
 
     val iconColor = if (isIncome) financeColors.income else financeColors.expense
     val containerColor = if (isIncome) financeColors.income.copy(alpha = 0.15f) else financeColors.expense.copy(alpha = 0.15f)
-    val amountText = remember(item.amountPaise, isIncome) {
+    val amountText = remember(item.amountPaise, isIncome, lang) {
         val sign = if (isIncome) "+ " else "- "
-        sign + MoneyUtils.formatAmount(item.amountPaise)
+        sign + MoneyUtils.formatAmount(item.amountPaise, language = lang)
     }
 
     Card(
@@ -139,7 +142,7 @@ fun ShoppingItemCard(
             ) {
                 Icon(
                     imageVector = if (isIncome) Icons.Default.SouthWest else Icons.Default.NorthEast,
-                    contentDescription = if (isIncome) "জমা" else "খরচ",
+                    contentDescription = if (isIncome) strings.income else strings.expense,
                     tint = iconColor,
                     modifier = Modifier.size(20.dp)
                 )
@@ -177,7 +180,7 @@ fun ShoppingItemCard(
             IconButton(onClick = onDeleteClick) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "মুছে ফেলুন",
+                    contentDescription = strings.delete,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(18.dp)
                 )
